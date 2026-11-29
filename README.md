@@ -1,1 +1,116 @@
 # NewcontactMaterial
+
+---
+
+# NovKontakt — Material 3 Expressive rewrite
+
+This project is a ground-up rewrite of the legacy `nvk.apk` (an old View-based
+NovKontakte/VKontakte client) using **Jetpack Compose** and the newest
+**Material 3 Expressive** design system (Compose Material3 1.4 / Compose BOM
+2026.03.01).
+
+The original APK had no source code, so the rewrite recreates its product
+structure and screen flow with modern tooling and a contemporary UI. This
+version **talks only to the custom backend found in the APK**. There is no
+bundled sample data, no offline demo mode, and no fabricated people or posts;
+areas the backend does not support show explicit empty states instead.
+
+## Backend integration
+
+Endpoints were recovered from the legacy `NCNet`/`NCAuth` smali and verified
+against the live service:
+
+- Base: `https://newcontact.reblox.vip` (legacy fallback `http://newcontact.reblox.vip:8080`)
+- `POST /api/index.php?action=login` with `username`, `password`
+- `POST /api/token.php` with `grant_type=password`, `username`, `password`
+- `GET /api/index.php?action=<action>` for `get_profile`, `get_posts`,
+  `get_dialogs`, `get_messages`, `get_friends`, `get_post_comments`, `search_users`
+  (post comments are also embedded in each `get_posts` item)
+- `POST /api/index.php?action=create_post`, `action=send_message`, and
+  `action=add_friend` (form field `friend_id`)
+- `POST /dashboard/comment.php` for new comments
+- `GET /api/router.php?access_token=...&method=friends.getRequests` for incoming requests
+- `POST /api/router.php?access_token=...&method=friends.acceptRequest|friends.rejectRequest`
+  with `user_id` in the form body (GET is rejected by the server)
+- `GET /api/counters.php`
+- `GET /dashboard/my_videos.php?sort=popular|date` and `/dashboard/video.php?id=<id>`
+  (HTML pages; the video grid/detail is parsed from the server markup)
+- `POST /dashboard/video.php?id=<id>&v=2` with `like=1` toggles a video like;
+  the returned page carries the updated count and `like-btn liked` state
+- Avatars: `/dashboard/avatars/<file>`, uploads: `/dashboard/uploads/<file>`,
+  thumbnails: `/dashboard/thumbnails/<file>`
+
+Auth uses the `PHPSESSID` cookie plus a bearer `access_token`; both are kept in
+private app preferences. Writes (`create_post`, `send_message`, comments,
+friend requests, video likes) go through the same API and are never simulated
+locally. If a
+request fails, the app shows an error and leaves the UI unchanged. The write
+paths were verified live against the test account.
+
+The saved session is restored on startup and across configuration changes, so
+rotating the screen does not return to the login screen. The last complete data
+set is kept in process memory and reused after rotation, so the feed, profile,
+chats, messages, videos and search results do not reload when the Activity is
+recreated. Navigation state, selected tab, search text and open post/chat/video
+screens are also preserved.
+
+Friend requests are sent through `add_friend`; incoming requests are listed and
+accepted/rejected through `router.php`. The backend has no endpoints for music,
+photos, likes, saving status, or removing friends, so those surfaces are labeled
+as unavailable. No placeholder content is shown.
+
+## What was rewritten
+
+| Legacy app (APK) | Rewrite |
+| --- | --- |
+| `Theme` + 9-patch drawables + custom title bar | `MaterialTheme` with Material 3 Expressive typography, shapes and tonal surfaces |
+| `WelcomeActivity`, `AuthActivity` | Single expressive sign-in screen with gradient hero |
+| `NewsfeedActivity`, news items | Server-backed feed with expressive post cards and real comments |
+| `DialogsActivity`, `ChatActivity` | Server-backed conversation list and chat with real sending |
+| `FriendsActivity`, friend requests | Friends tabs, search, accept/decline requests |
+| `AudioListActivity`, player | Explicit "music unavailable" empty state (no backend endpoint) |
+| `ProfileActivity`, wall | Real profile counts, read-only status and server-backed wall preview |
+| Menus / settings XML | Settings screen with theme mode, dynamic color toggle |
+| `NewPostActivity`, comments | Composer and detail sheet wired to the backend |
+| Search / photo viewer | Server-backed people search; photos show an explicit unavailable state |
+
+## Material 3 Expressive details
+
+- **Color**: wallpaper-derived dynamic color on Android 12+, with a hand-tuned
+  indigo/coral fallback palette for older devices or when dynamic color is off.
+- **Typography**: bold display/headline scale with tighter tracking and generous
+  line heights.
+- **Shape**: extra-large rounded containers (28–36 dp), circular avatars and
+  pill-shaped chips/buttons.
+- **Motion**: spring-based interactions, animated message insertion and bottom
+  sheets.
+- **Components**: `NavigationBar` with tonal pill indicator, `ExtendedFloatingActionButton`,
+  `FilterChip`, `Badge`, `ModalBottomSheet`, `Snackbar`, `Switch`.
+- **Material You**: edge-to-edge content with system bar handling.
+
+## Build
+
+Requirements: JDK 17+, Android SDK platform 36 and build-tools 36.0.0.
+
+```bash
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew :app:assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+Open the project in Android Studio (Ladybug or newer) or build from the CLI.
+`release` is signed with the default debug key so it can be installed directly
+for demo purposes.
+
+On `aarch64` hosts, AGP's Maven AAPT2 binary is `x86_64`; point AGP at a qemu
+wrapper if resource processing fails to start:
+
+```bash
+./gradlew :app:assembleDebug \
+  -Pandroid.aapt2FromMavenOverride=/path/to/aapt2-wrapper/aapt2
+```
+
+## Package
+
+`com.novkontakt.expressive` — installed alongside the original app without a
+signature conflict.

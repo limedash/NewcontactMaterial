@@ -1,0 +1,80 @@
+package com.novkontakt.expressive.data
+
+data class User(
+    val id: String,
+    val name: String,
+    val city: String,
+    val status: String,
+    val avatarFrom: Long,
+    val avatarTo: Long,
+    val online: Boolean = false,
+    val friends: Int = 0,
+    val postsCount: Int = 0,
+    val mutual: Int = 0,
+    val avatarUrl: String? = null,
+)
+
+data class PostComment(
+    val id: String,
+    val author: User,
+    val text: String,
+    val time: String,
+)
+
+data class Post(
+    val id: String,
+    val author: User,
+    val time: String,
+    val text: String,
+    val comments: Int,
+    val imageUrl: String? = null,
+    val commentList: List<PostComment> = emptyList(),
+)
+
+data class Chat(
+    val id: String,
+    val user: User,
+    val preview: String,
+    val time: String,
+    val unread: Int = 0,
+    val outgoing: Boolean = false,
+)
+
+data class ChatMessage(
+    val id: String,
+    val text: String,
+    val fromMe: Boolean,
+    val time: String,
+    val reaction: String? = null,
+)
+
+data class FriendRequest(val user: User, val mutual: Int)
+
+data class Video(
+    val id: String,
+    val title: String,
+    val author: String,
+    val authorId: String = "",
+    val views: Int = 0,
+    val likes: Int = 0,
+    val isLiked: Boolean = false,
+    val thumbnailUrl: String? = null,
+    val videoUrl: String? = null,
+    val description: String = "",
+)
+
+enum class VideoSort(val value: String, val label: String) {
+    Popular("popular", "Popular"),
+    New("date", "New"),
+}
+
+enum class FriendTab(val label: String) {
+    All("All friends"),
+    Requests("Requests"),
+}
+
+enum class ThemeMode(val label: String) {
+    System("System"),
+    Light("Light"),
+    Dark("Dark"),
+}

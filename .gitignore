@@ -1,0 +1,11 @@
+.gradle/
+.local/
+build/
+app/build/
+*.iml
+.idea/
+local.properties
+.externalNativeBuild/
+.cxx/
+*.apk
+github_token.txt*

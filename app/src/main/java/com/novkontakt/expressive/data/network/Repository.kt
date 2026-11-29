@@ -1,0 +1,447 @@
+package com.novkontakt.expressive.data.network
+
+import android.net.Uri
+import android.text.Html
+import com.novkontakt.expressive.data.Chat
+import com.novkontakt.expressive.data.ChatMessage
+import com.novkontakt.expressive.data.FriendRequest
+import com.novkontakt.expressive.data.Post
+import com.novkontakt.expressive.data.PostComment
+import com.novkontakt.expressive.data.User
+import com.novkontakt.expressive.data.Video
+import com.novkontakt.expressive.data.VideoSort
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Maps the legacy NovKontakt PHP API onto the Compose app's domain models. */
+object Repository {
+
+    data class Counters(val messages: Int = 0, val friends: Int = 0)
+
+    data class Snapshot(
+        val profile: User?,
+        val profileStatus: String,
+        val posts: List<Post>,
+        val chats: List<Chat>,
+        val friends: List<User>,
+        val requests: List<FriendRequest>,
+        val counters: Counters,
+        val videos: List<Video> = emptyList(),
+        val videoSort: VideoSort = VideoSort.Popular,
+    )
+
+    @Volatile
+    private var snapshot: Snapshot? = null
+    private val messageCache = mutableMapOf<Int, List<ChatMessage>>()
+    private val searchCache = mutableMapOf<String, List<User>>()
+    private val videoListCache = mutableMapOf<VideoSort, List<Video>>()
+    private val videoDetailCache = mutableMapOf<String, Video>()
+
+    /** Last complete response set, kept only in process memory for rotation. */
+    fun cached(): Snapshot? = snapshot
+
+    fun cache(snapshot: Snapshot) {
+        this.snapshot = snapshot
+    }
+
+    fun cachedMessages(userId: Int): List<ChatMessage>? = synchronized(messageCache) {
+        messageCache[userId]
+    }
+
+    fun cacheMessages(userId: Int, messages: List<ChatMessage>) {
+        synchronized(messageCache) { messageCache[userId] = messages }
+    }
+
+    fun cachedSearch(query: String): List<User>? = synchronized(searchCache) {
+        searchCache[query]
+    }
+
+    fun cacheSearch(query: String, users: List<User>) {
+        synchronized(searchCache) { searchCache[query] = users }
+    }
+
+    fun cachedVideos(sort: VideoSort): List<Video>? = synchronized(videoListCache) {
+        videoListCache[sort]
+    }
+
+    fun cacheVideos(sort: VideoSort, videos: List<Video>) {
+        synchronized(videoListCache) { videoListCache[sort] = videos }
+    }
+
+    fun cachedVideo(id: String): Video? = synchronized(videoDetailCache) {
+        videoDetailCache[id]
+    }
+
+    fun cacheVideo(video: Video) {
+        synchronized(videoDetailCache) { videoDetailCache[video.id] = video }
+    }
+
+    fun clearCache() {
+        snapshot = null
+        synchronized(messageCache) { messageCache.clear() }
+        synchronized(searchCache) { searchCache.clear() }
+        synchronized(videoListCache) { videoListCache.clear() }
+        synchronized(videoDetailCache) { videoDetailCache.clear() }
+    }
+
+    suspend fun profile(): Result<User> = runCatching {
+        val json = ApiClient.ajax("get_profile")
+        val p = json.optJSONObject("profile") ?: json
+        ApiClient.rememberUserId(p.optInt("id", ApiClient.currentUserId))
+        apiUser(
+            id = p.optInt("id", ApiClient.currentUserId),
+            first = p.optString("first_name", ""),
+            last = p.optString("last_name", ""),
+            avatar = p.optString("avatar", ""),
+            status = p.optString("status", ""),
+            friends = p.optInt("friends_count", 0),
+            posts = p.optInt("posts_count", 0),
+        )
+    }
+
+    suspend fun posts(limit: Int = 20, offset: Int = 0): Result<List<Post>> = runCatching {
+        val json = ApiClient.ajax(
+            "get_posts",
+            mapOf(
+                "limit" to limit.toString(),
+                "offset" to offset.toString(),
+                "sort" to "date",
+            ),
+        )
+        json.optJSONArray("posts").objects().map { p ->
+            val id = p.optInt("id")
+            val authorId = p.optInt("user_id")
+            val avatar = p.optString("avatar", "")
+            val image = p.optString("image", "")
+            Post(
+                id = id.toString(),
+                author = apiUser(
+                    id = authorId,
+                    first = p.optString("first_name", ""),
+                    last = p.optString("last_name", ""),
+                    avatar = avatar,
+                ),
+                time = prettyTime(p.optString("date", "")),
+                text = p.optString("message", ""),
+                comments = p.optInt("comment_count", 0),
+                imageUrl = ApiClient.uploadUrl(image).ifBlank { null },
+                commentList = p.optJSONArray("comments").comments(),
+            )
+        }
+    }
+
+    suspend fun dialogs(): Result<List<Chat>> = runCatching {
+        val json = ApiClient.ajax("get_dialogs")
+        json.optJSONArray("dialogs").objects().map { d ->
+            val id = d.optInt("id")
+            Chat(
+                id = id.toString(),
+                user = apiUser(
+                    id = id,
+                    first = d.optString("first_name", ""),
+                    last = d.optString("last_name", ""),
+                    avatar = d.optString("avatar", ""),
+                    online = false,
+                ),
+                preview = d.optString("last_message", ""),
+                time = prettyTime(d.optString("last_message_time", "")),
+                unread = d.optInt("unread_count", 0),
+            )
+        }
+    }
+
+    suspend fun messages(userId: Int): Result<List<ChatMessage>> = runCatching {
+        val json = ApiClient.ajax(
+            "get_messages",
+            mapOf("with_user_id" to userId.toString(), "limit" to "200"),
+        )
+        val loaded = json.optJSONArray("messages").objects().map { m ->
+            ChatMessage(
+                id = m.optInt("id").toString(),
+                text = m.optString("message", ""),
+                fromMe = m.optInt("from_user_id") == ApiClient.currentUserId,
+                time = prettyTime(m.optString("created_at", "")),
+            )
+        }
+        cacheMessages(userId, loaded)
+        loaded
+    }
+
+    suspend fun friends(): Result<List<User>> = runCatching {
+        val json = ApiClient.ajax("get_friends")
+        json.optJSONArray("friends").objects().map { f ->
+            apiUser(
+                id = f.optInt("id"),
+                first = f.optString("first_name", ""),
+                last = f.optString("last_name", ""),
+                avatar = f.optString("avatar", ""),
+            )
+        }
+    }
+
+    suspend fun requests(): Result<List<FriendRequest>> = runCatching {
+        val json = ApiClient.router(
+            "friends.getRequests",
+            mapOf("direction" to "incoming"),
+        )
+        val items = json.optJSONObject("response")?.optJSONArray("items") ?: json.optJSONArray("items")
+        items.objects().map { r ->
+            FriendRequest(
+                user = apiUser(
+                    id = r.optInt("id"),
+                    first = r.optString("first_name", ""),
+                    last = r.optString("last_name", ""),
+                    avatar = r.optString("avatar", ""),
+                ),
+                mutual = r.optInt("mutual", 0),
+            )
+        }
+    }
+
+    suspend fun search(query: String): Result<List<User>> = runCatching {
+        val json = ApiClient.ajax("search_users", mapOf("query" to query))
+        val results = json.optJSONArray("users").objects().map { u ->
+            apiUser(
+                id = u.optInt("id"),
+                first = u.optString("first_name", ""),
+                last = u.optString("last_name", ""),
+                avatar = u.optString("avatar", ""),
+            )
+        }
+        cacheSearch(query.trim(), results)
+        results
+    }
+
+    suspend fun counters(): Result<Counters> = runCatching {
+        val json = ApiClient.counters()
+        Counters(
+            messages = json.optInt("messages", 0),
+            friends = json.optInt("friends", 0),
+        )
+    }
+
+    suspend fun videos(sort: VideoSort): Result<List<Video>> = runCatching {
+        val html = ApiClient.dashboardHtml("my_videos.php?sort=${sort.value}")
+        val loaded = parseVideoCards(html)
+        cacheVideos(sort, loaded)
+        loaded
+    }
+
+    suspend fun video(id: String): Result<Video> = runCatching {
+        val html = ApiClient.dashboardHtml("video.php?id=$id&v=2")
+        val loaded = parseVideoDetail(id, html)
+        cacheVideo(loaded)
+        loaded
+    }
+
+    /** The dashboard video page toggles its like with a form POST and redirects back. */
+    suspend fun toggleVideoLike(id: String): Result<Video> = runCatching {
+        ApiClient.dashboardPost(
+            "video.php?id=$id&v=2",
+            mapOf("like" to "1", "timestamp" to "0"),
+        )
+        video(id).getOrThrow()
+    }
+
+    private val videoCardRegex = Regex(
+        """<div class="vdcrd"[^>]*video\.php\?id=(\d+)[^>]*>(.*?)<div class="views">([^<]*)</div>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
+    private val videoTitleRegex = Regex("""<div class="video-title">(.*?)</div>""", RegexOption.DOT_MATCHES_ALL)
+    private val ogTitleRegex = Regex("""<meta property="og:title" content="([^"]*)"""")
+    private val videoSrcRegex = Regex("""<video[^>]*data-src="([^"]+)"""")
+    private val videoPosterRegex = Regex("""<video[^>]*poster="([^"]+)"""")
+    private val uploaderRegex = Regex("""Загрузил:\s*<a href="profile\.php\?id=(\d+)">([^<]+)</a>""", RegexOption.DOT_MATCHES_ALL)
+    private val viewsDetailRegex = Regex("""<span class="video-views">•\s*(\d+)\s*просмотров""")
+    private val likesRegex = Regex("""Лайк\s*(\d+)""")
+    private val videoLikeButtonRegex = Regex("""<button[^>]*class="([^"]*like-btn[^"]*)"[^>]*>\s*Лайк""")
+    private val descriptionRegex = Regex("""<div class="video-description">(.*?)</div>""", RegexOption.DOT_MATCHES_ALL)
+
+    private fun Regex.first(source: String): String? = find(source)?.groupValues?.get(1)
+
+    private fun plainHtml(value: String): String =
+        Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY).toString().trim()
+
+    private fun oneLine(value: String): String =
+        plainHtml(value).replace(Regex("""\s+"""), " ").trim()
+
+    private fun dashboardMediaUrl(path: String?): String? {
+        if (path.isNullOrBlank()) return null
+        if (path.startsWith("http://") || path.startsWith("https://")) return path
+        return "${ApiClient.baseUrl}/dashboard/${Uri.encode(path, "/-._~")}"
+    }
+
+    private fun parseVideoCards(html: String): List<Video> = videoCardRegex.findAll(html).map { card ->
+        val body = card.groupValues[2]
+        val thumb = Regex("""<img src="([^"]+)"""").first(body)
+        val title = Regex("""<div class="title">(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).first(body)
+        val author = Regex("""avatars/[^"]+"[^>]*>\s*([^<]+?)\s*</div>""", RegexOption.DOT_MATCHES_ALL).first(body)
+        val authorId = Regex("""avatars/avatar_(\d+)_""").first(body)
+        val views = Regex("""(\d+)""").first(card.groupValues[3])?.toIntOrNull() ?: 0
+        Video(
+            id = card.groupValues[1],
+            title = title?.let(::oneLine).orEmpty().ifBlank { "Untitled video" },
+            author = author?.let(::oneLine).orEmpty().ifBlank { "Unknown author" },
+            authorId = authorId.orEmpty(),
+            views = views,
+            thumbnailUrl = dashboardMediaUrl(thumb),
+        )
+    }.toList()
+
+    private fun parseVideoDetail(id: String, html: String): Video {
+        val uploader = uploaderRegex.find(html)
+        val description = descriptionRegex.first(html)?.let(::plainHtml).orEmpty()
+        val base = cachedVideos(VideoSort.Popular)?.firstOrNull { it.id == id }
+            ?: cachedVideos(VideoSort.New)?.firstOrNull { it.id == id }
+        val title = (videoTitleRegex.first(html) ?: ogTitleRegex.first(html))
+            ?.let(::oneLine)
+            .orEmpty()
+            .ifBlank { base?.title ?: "Video $id" }
+        val author = uploader?.groupValues?.get(2)?.let(::oneLine)
+            .orEmpty()
+            .ifBlank { base?.author ?: "Unknown author" }
+        val authorId = uploader?.groupValues?.get(1).orEmpty().ifBlank { base?.authorId.orEmpty() }
+        return Video(
+            id = id,
+            title = title,
+            author = author,
+            authorId = authorId,
+            views = viewsDetailRegex.first(html)?.toIntOrNull() ?: base?.views ?: 0,
+            likes = likesRegex.first(html)?.toIntOrNull() ?: base?.likes ?: 0,
+            isLiked = videoLikeButtonRegex.first(html)?.contains("liked") ?: base?.isLiked ?: false,
+            thumbnailUrl = videoPosterRegex.first(html)?.let(::dashboardMediaUrl) ?: base?.thumbnailUrl,
+            videoUrl = videoSrcRegex.first(html)?.let(::dashboardMediaUrl),
+            description = description,
+        )
+    }
+
+    suspend fun createPost(text: String): Result<Boolean> = runCatching {
+        ApiClient.ajax("create_post", mapOf("message" to text), post = true).optBoolean("success")
+    }
+
+    suspend fun sendMessage(toUserId: Int, text: String): Result<Boolean> = runCatching {
+        ApiClient.ajax(
+            "send_message",
+            mapOf("to_user_id" to toUserId.toString(), "message" to text),
+            post = true,
+        ).optBoolean("success")
+    }
+
+    suspend fun addComment(postId: Int, text: String): Result<Boolean> = runCatching {
+        val response = ApiClient.comment(postId, text)
+        val success = when {
+            response.has("error") -> false
+            response.has("success") -> response.optBoolean("success")
+            else -> true
+        }
+        if (!success) {
+            throw IllegalStateException(response.optString("error", "Comment was not saved"))
+        }
+        true
+    }
+
+    suspend fun addFriend(userId: Int): Result<Boolean> = runCatching {
+        val response = ApiClient.ajax(
+            "add_friend",
+            mapOf("friend_id" to userId.toString()),
+            post = true,
+        )
+        val error = response.optString("error", "")
+        if (error.isNotBlank()) throw IllegalStateException(error)
+        response.optBoolean("success", true)
+    }
+
+    suspend fun friendRequest(userId: Int, accept: Boolean): Result<Boolean> = runCatching {
+        val method = if (accept) "friends.acceptRequest" else "friends.rejectRequest"
+        val response = ApiClient.router(
+            method,
+            mapOf("user_id" to userId.toString()),
+            post = true,
+        )
+        val error = response.optJSONObject("error")
+        if (error != null) {
+            throw IllegalStateException(
+                error.optString("error_msg", "Friend request could not be updated"),
+            )
+        }
+        val success = response.optJSONObject("response")?.optBoolean("success") == true
+        if (!success) throw IllegalStateException("Friend request was not updated")
+        true
+    }
+
+    private fun apiUser(
+        id: Int,
+        first: String,
+        last: String,
+        avatar: String?,
+        city: String = "",
+        status: String = "",
+        online: Boolean = false,
+        friends: Int = 0,
+        posts: Int = 0,
+    ): User {
+        val name = "$first $last".trim().ifBlank { "Unknown user" }
+        val from: Long
+        val to: Long
+        val palette = longArrayOf(
+            0xFF5B7CF5, 0xFFF59B5A, 0xFF4FC3A1, 0xFF8E7CF6,
+            0xFFFF8FA3, 0xFF63B8FF, 0xFFFFC46B, 0xFF7ED7C1,
+        )
+        val index = kotlin.math.abs(id) % palette.size
+        from = palette[index]
+        to = palette[(index + 3) % palette.size]
+        return User(
+            id = id.toString(),
+            name = name,
+            city = city,
+            status = status,
+            avatarFrom = from,
+            avatarTo = to,
+            online = online,
+            friends = friends,
+            postsCount = posts,
+            mutual = 0,
+            avatarUrl = avatar?.takeIf { it.isNotBlank() && it != "null" }?.let(ApiClient::avatarUrl),
+        )
+    }
+
+    private fun prettyTime(raw: String?): String {
+        val value = raw?.trim().orEmpty()
+        if (value.isBlank() || value == "null") return ""
+        return when {
+            value.contains(" ") -> value.substringAfter(" ").take(5)
+            value.length > 10 -> value.take(10)
+            else -> value
+        }
+    }
+
+    private fun JSONArray?.objects(): List<JSONObject> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { optJSONObject(it) }
+    }
+
+    private fun JSONArray?.comments(): List<PostComment> = objects().map { c ->
+        PostComment(
+            id = c.optInt("id").toString(),
+            author = apiUser(
+                id = c.optInt("user_id"),
+                first = c.optString("first_name", ""),
+                last = c.optString("last_name", ""),
+                avatar = "",
+            ),
+            text = c.optString("message", ""),
+            time = prettyTime(c.optString("created_at", "")),
+        )
+    }
+
+    /** Builds the signed-in user from the login response before the profile loads. */
+    fun loginUser(json: JSONObject?): User? {
+        if (json == null) return null
+        return apiUser(
+            id = json.optInt("id", ApiClient.currentUserId),
+            first = json.optString("first_name", ""),
+            last = json.optString("last_name", ""),
+            avatar = json.optString("avatar", ""),
+        )
+    }
+}

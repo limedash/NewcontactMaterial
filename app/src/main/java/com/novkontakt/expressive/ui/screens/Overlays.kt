@@ -1,0 +1,293 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package com.novkontakt.expressive.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Comment
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.novkontakt.expressive.data.Post
+import com.novkontakt.expressive.data.PostComment
+import com.novkontakt.expressive.data.User
+import com.novkontakt.expressive.ui.components.Avatar
+import com.novkontakt.expressive.ui.components.EmptyState
+import com.novkontakt.expressive.ui.components.PostMedia
+
+@Composable
+fun NewPostSheet(onDismiss: () -> Unit, onPost: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Text("New post", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text("What's on your mind?") },
+                shape = MaterialTheme.shapes.large,
+                minLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = { if (text.isNotBlank()) onPost(text.trim()) },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = MaterialTheme.shapes.large,
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+            ) {
+                Icon(Icons.Filled.Send, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Publish", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+fun PostDetailSheet(
+    post: Post,
+    onDismiss: () -> Unit,
+    onAddComment: (String) -> Unit,
+) {
+    var comment by remember { mutableStateOf("") }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(post.author, size = 44.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(post.author.name, style = MaterialTheme.typography.titleMedium)
+                    Text(post.time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(post.text, style = MaterialTheme.typography.bodyLarge)
+            if (!post.imageUrl.isNullOrBlank()) {
+                Spacer(Modifier.height(14.dp))
+                PostMedia(
+                    imageUrl = post.imageUrl,
+                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("${post.comments} comments", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            if (post.commentList.isEmpty()) {
+                EmptyState(
+                    icon = Icons.Filled.Comment,
+                    title = "No comments yet",
+                    body = "Comments from the server will appear here.",
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.heightIn(min = 80.dp, max = 240.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(post.commentList, key = { it.id }) { item ->
+                        CommentRow(item)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = comment,
+                    onValueChange = { comment = it },
+                    placeholder = { Text("Your comment") },
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                IconButton(
+                    onClick = {
+                        if (comment.isNotBlank()) {
+                            onAddComment(comment.trim())
+                            comment = ""
+                        }
+                    },
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                ) {
+                    Icon(Icons.Filled.Send, contentDescription = "Send", tint = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun CommentRow(comment: PostComment) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Avatar(comment.author, size = 36.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(comment.author.name, style = MaterialTheme.typography.titleSmall)
+            Text(comment.text, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                comment.time,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+fun SearchScreen(
+    query: String,
+    results: List<User>,
+    friendIds: Set<String>,
+    onQueryChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onOpenUser: (User) -> Unit,
+    onAddFriend: (User) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text("Search people") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(
+            "People · ${results.size}",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        if (results.isEmpty()) {
+            EmptyState(
+                icon = Icons.Filled.Search,
+                title = "No people found",
+                body = "Enter a name to search the server.",
+            )
+        } else {
+            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(results, key = { it.id }) { user ->
+                    Surface(
+                        color = Color.Transparent,
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenUser(user) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Avatar(user, size = 52.dp)
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(user.name, style = MaterialTheme.typography.titleMedium)
+                                Text(user.city, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (user.id in friendIds) {
+                                Text(
+                                    "Friend",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            } else {
+                                FilledTonalButton(
+                                    onClick = { onAddFriend(user) },
+                                    modifier = Modifier.height(38.dp),
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Icon(
+                                        Icons.Filled.PersonAdd,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Add", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PhotoAlbumScreen(onBack: () -> Unit) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
+            Column {
+                Text("Photos", style = MaterialTheme.typography.headlineSmall)
+                Text("Not available on this server", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        EmptyState(
+            icon = Icons.Filled.PhotoLibrary,
+            title = "Photos unavailable",
+            body = "This backend does not expose a photo library.",
+        )
+    }
+}

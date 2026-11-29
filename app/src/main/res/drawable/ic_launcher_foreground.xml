@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bold DejaVu Serif capital H, centered in the adaptive icon safe area. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24.00 79.64V75.48H30.56V32.52H24.00V28.36H50.38V32.52H43.78V49.76H64.18V32.52H57.62V28.36H84.00V32.52H77.41V75.48H84.00V79.64H57.62V75.48H64.18V54.46H43.78V75.48H50.38V79.64Z" />
+</vector>

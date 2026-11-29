@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#FF3456A0" android:pathData="M0,0h48v48h-48z" />
+    <!-- Bold DejaVu Serif capital H for pre-adaptive launchers. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.00 38.53V36.17H10.72V11.83H7.00V9.47H21.95V11.83H18.21V21.60H29.77V11.83H26.05V9.47H41.00V11.83H37.26V36.17H41.00V38.53H26.05V36.17H29.77V24.26H18.21V36.17H21.95V38.53Z" />
+</vector>

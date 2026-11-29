@@ -1,0 +1,289 @@
+package com.novkontakt.expressive.data.network
+
+import android.content.Context
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/**
+ * Transport for the custom backend that was embedded in the original APK.
+ *
+ * The legacy app used two hosts and a PHP session cookie:
+ *   https://newcontact.reblox.vip
+ *   http://newcontact.reblox.vip:8080  (NCNet.legacy = true)
+ *   GET/POST /api/index.php?action=<action>[&params]
+ *   POST     /api/token.php  (grant_type=password)
+ *   Cookie:  PHPSESSID=<id>
+ */
+object ApiClient {
+
+    const val BASE_URL = "https://newcontact.reblox.vip"
+    const val LEGACY_BASE_URL = "http://newcontact.reblox.vip:8080"
+
+    private const val PREFS = "novkontakt_api"
+    private const val KEY_SESSION = "phpsessid"
+    private const val KEY_TOKEN = "access_token"
+    private const val KEY_LOGIN = "login"
+
+    open class ApiException(message: String, val json: JSONObject? = null) : IOException(message)
+    class SessionExpired : ApiException("not logged in")
+
+    @Volatile
+    var legacy: Boolean = false
+        private set
+
+    @Volatile
+    private var phpSession: String? = null
+
+    @Volatile
+    private var accessToken: String? = null
+
+    @Volatile
+    var currentUserId: Int = 0
+        private set
+
+    fun init(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        phpSession = prefs.getString(KEY_SESSION, null)
+        accessToken = prefs.getString(KEY_TOKEN, null)
+        savedLogin = prefs.getString(KEY_LOGIN, null)
+    }
+
+    var savedLogin: String? = null
+        private set
+
+    val baseUrl: String
+        get() = if (legacy) LEGACY_BASE_URL else BASE_URL
+
+    fun avatarUrl(file: String?): String = when {
+        file.isNullOrEmpty() -> "$baseUrl/dashboard/avatars/default.jpg"
+        file.startsWith("http://") || file.startsWith("https://") -> file
+        else -> "$baseUrl/dashboard/avatars/$file"
+    }
+
+    fun uploadUrl(file: String?): String =
+        if (file.isNullOrBlank() || file == "null") "" else "$baseUrl/dashboard/uploads/$file"
+
+    fun session(): String? = phpSession
+    fun token(): String? = accessToken
+
+    fun rememberUserId(id: Int) {
+        if (id != 0) currentUserId = id
+    }
+
+    fun useLegacy(enabled: Boolean) {
+        legacy = enabled
+    }
+
+    suspend fun ajax(
+        action: String,
+        params: Map<String, String?> = emptyMap(),
+        post: Boolean = false,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val clean = params.filterValues { it != null }.mapValues { it.value!! }
+        val query = buildQuery(mapOf("action" to action) + clean)
+        val url = "$baseUrl/api/index.php?$query"
+        val body = if (post) encode(clean) else null
+        val json = request(url, body = body, post = post)
+
+        if (json.has("error") && json.optString("error") == "not logged in") {
+            clearSession()
+            throw SessionExpired()
+        }
+        json
+    }
+
+    suspend fun token(username: String, password: String): JSONObject = withContext(Dispatchers.IO) {
+        val body = encode(
+            mapOf(
+                "grant_type" to "password",
+                "username" to username,
+                "password" to password,
+            ),
+        )
+        val response = request("$baseUrl/api/token.php", body = body, post = true)
+        val value = response.optString("access_token", "")
+        if (value.isNotBlank()) {
+            accessToken = value
+            response.optString("login", username).let { savedLogin = it }
+        }
+        response
+    }
+
+    suspend fun login(username: String, password: String): JSONObject = withContext(Dispatchers.IO) {
+        val response = ajax("login", mapOf("username" to username, "password" to password), post = true)
+        if (response.optBoolean("success")) {
+            val user = response.optJSONObject("user")
+            val id = user?.optInt("id", 0) ?: 0
+            if (id != 0) currentUserId = id
+            savedLogin = username
+        }
+        response
+    }
+
+    suspend fun router(
+        method: String,
+        params: Map<String, String?> = emptyMap(),
+        post: Boolean = false,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val tokenValue = accessToken
+            ?: throw ApiException("No access token — please log in again")
+        val clean = params.filterValues { it != null }.mapValues { it.value!! }
+        val values = mapOf("method" to method) + clean
+        val query = encode(mapOf("access_token" to tokenValue) + values)
+        val body = if (post) encode(values) else null
+        val response = request("$baseUrl/api/router.php?$query", body = body, post = post)
+        val error = response.optJSONObject("error")
+        if (error?.optInt("error_code", 0) == 5) {
+            clearSession()
+            throw SessionExpired()
+        }
+        response
+    }
+
+    suspend fun comment(postId: Int, message: String): JSONObject = withContext(Dispatchers.IO) {
+        request(
+            "$baseUrl/dashboard/comment.php",
+            encode(mapOf("post_id" to postId.toString(), "message" to message)),
+            post = true,
+            allowEmpty = true,
+        )
+    }
+
+    suspend fun counters(): JSONObject = ajax("counters")
+
+    /** Fetches the legacy dashboard HTML, which is where videos are exposed. */
+    suspend fun dashboardHtml(path: String): String = dashboardRequest(path, null)
+
+    /** Posts a form to the legacy dashboard HTML (used by video likes). */
+    suspend fun dashboardPost(path: String, fields: Map<String, String>): String =
+        dashboardRequest(path, encode(fields))
+
+    private suspend fun dashboardRequest(path: String, body: String?): String = withContext(Dispatchers.IO) {
+        val url = "$baseUrl/dashboard/${path.removePrefix("/")}"
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.requestMethod = if (body == null) "GET" else "POST"
+        connection.connectTimeout = 20_000
+        connection.readTimeout = 25_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("Accept", "text/html,application/xhtml+xml")
+        connection.setRequestProperty("User-Agent", "NovKontakt/1.0 (Compose)")
+        phpSession?.let { connection.setRequestProperty("Cookie", "PHPSESSID=$it") }
+
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        }
+
+        try {
+            val code = connection.responseCode
+            captureSession(connection)
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code == 401 || text.contains("not logged in", ignoreCase = true)) {
+                clearSession()
+                throw SessionExpired()
+            }
+            if (code !in 200..299) throw ApiException("HTTP $code from $url")
+            text
+        } catch (e: SessionExpired) {
+            throw e
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw ApiException("Invalid response from $url: ${e.message}")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun clearSession() {
+        phpSession = null
+        accessToken = null
+    }
+
+    fun persist(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SESSION, phpSession)
+            .putString(KEY_TOKEN, accessToken)
+            .putString(KEY_LOGIN, savedLogin)
+            .apply()
+    }
+
+    private fun request(
+        urlString: String,
+        body: String?,
+        post: Boolean,
+        allowEmpty: Boolean = false,
+    ): JSONObject {
+        val connection = URL(urlString).openConnection() as HttpURLConnection
+        connection.requestMethod = if (post) "POST" else "GET"
+        connection.connectTimeout = 20_000
+        connection.readTimeout = 25_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("User-Agent", "NovKontakt/1.0 (Compose)")
+
+        phpSession?.let { connection.setRequestProperty("Cookie", "PHPSESSID=$it") }
+
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        }
+
+        return try {
+            val code = connection.responseCode
+            captureSession(connection)
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (text.isBlank()) {
+                if (allowEmpty && code in 200..299) {
+                    return JSONObject().put("success", true)
+                }
+                throw ApiException("Empty response from $urlString (HTTP $code)")
+            }
+            val json = JSONObject(text)
+            if (code == 401 && json.optString("error") == "not logged in") {
+                clearSession()
+                throw SessionExpired()
+            }
+            json
+        } catch (e: SessionExpired) {
+            throw e
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw ApiException("Invalid response from $urlString: ${e.message}")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun captureSession(connection: HttpURLConnection) {
+        val headers = connection.headerFields
+            .filterKeys { it?.equals("Set-Cookie", ignoreCase = true) == true }
+            .values
+            .flatten()
+        for (header in headers) {
+            val match = Regex("PHPSESSID=([^;]+)").find(header) ?: continue
+            phpSession = match.groupValues[1]
+            break
+        }
+    }
+
+    private fun encode(values: Map<String, String>): String =
+        values.entries.joinToString("&") { (key, value) ->
+            "${enc(key)}=${enc(value)}"
+        }
+
+    private fun buildQuery(values: Map<String, String>): String = encode(values)
+
+    private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
+}

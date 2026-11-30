@@ -42,6 +42,7 @@ object Repository {
     @Volatile
     private var profileEditCache: ProfileEdit? = null
     private val userProfileCache = mutableMapOf<String, UserProfile>()
+    private val commentAvatarCache = mutableMapOf<Int, String>()
 
     /** Last complete response set, kept only in process memory for rotation. */
     fun cached(): Snapshot? = snapshot
@@ -104,6 +105,7 @@ object Repository {
         synchronized(videoListCache) { videoListCache.clear() }
         synchronized(videoDetailCache) { videoDetailCache.clear() }
         synchronized(userProfileCache) { userProfileCache.clear() }
+        synchronized(commentAvatarCache) { commentAvatarCache.clear() }
     }
 
     suspend fun profile(): Result<User> = runCatching {
@@ -523,14 +525,24 @@ object Repository {
         return (0 until length()).mapNotNull { optJSONObject(it) }
     }
 
-    private fun JSONArray?.comments(): List<PostComment> = objects().map { c ->
+    private suspend fun commentAvatar(userId: Int): String {
+        if (userId <= 0) return ""
+        synchronized(commentAvatarCache) { commentAvatarCache[userId] }?.let { return it }
+        val resolved = cachedUserProfile(userId.toString())?.user?.avatarUrl
+            ?: userProfile(userId.toString()).getOrNull()?.user?.avatarUrl.orEmpty()
+        synchronized(commentAvatarCache) { commentAvatarCache[userId] = resolved }
+        return resolved
+    }
+
+    private suspend fun JSONArray?.comments(): List<PostComment> = objects().map { c ->
+        val authorId = c.optInt("user_id")
         PostComment(
             id = c.optInt("id").toString(),
             author = apiUser(
-                id = c.optInt("user_id"),
+                id = authorId,
                 first = c.optString("first_name", ""),
                 last = c.optString("last_name", ""),
-                avatar = "",
+                avatar = commentAvatar(authorId),
             ),
             text = c.optString("message", ""),
             time = prettyTime(c.optString("created_at", "")),

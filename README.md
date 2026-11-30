@@ -55,7 +55,8 @@ recreated. Navigation state, selected tab, search text and open post/chat/video
 screens are also preserved.
 
 Names and avatars in the feed, comments, chats, friends, search results and video
-authors open a server-backed profile loaded from `get_profile&id=<id>`.
+authors open a server-backed profile loaded from `get_profile&id=<id>`. The posts
+payload omits comment avatars, so those are resolved from the same endpoint.
 
 Friend requests are sent through `add_friend`; incoming requests are listed and
 accepted/rejected through `router.php`. Profile name, status and favorite music

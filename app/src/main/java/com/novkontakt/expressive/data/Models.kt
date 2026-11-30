@@ -50,6 +50,13 @@ data class ChatMessage(
 
 data class FriendRequest(val user: User, val mutual: Int)
 
+data class ProfileEdit(
+    val firstName: String,
+    val lastName: String,
+    val status: String,
+    val favoriteMusic: String,
+)
+
 data class Video(
     val id: String,
     val title: String,

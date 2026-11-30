@@ -48,6 +48,7 @@ import com.novkontakt.expressive.data.Chat
 import com.novkontakt.expressive.data.ChatMessage
 import com.novkontakt.expressive.data.FriendRequest
 import com.novkontakt.expressive.data.Post
+import com.novkontakt.expressive.data.ProfileEdit
 import com.novkontakt.expressive.data.ThemeMode
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.data.Video
@@ -55,6 +56,7 @@ import com.novkontakt.expressive.data.VideoSort
 import com.novkontakt.expressive.data.network.ApiClient
 import com.novkontakt.expressive.data.network.Repository
 import com.novkontakt.expressive.ui.screens.ChatScreen
+import com.novkontakt.expressive.ui.screens.EditProfileScreen
 import com.novkontakt.expressive.ui.screens.FeedScreen
 import com.novkontakt.expressive.ui.screens.FriendsScreen
 import com.novkontakt.expressive.ui.screens.MessagesScreen
@@ -112,6 +114,7 @@ fun NovKontaktApp() {
     }
     var videoDetail by remember { mutableStateOf(openVideoKey?.let(Repository::cachedVideo)) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showEditProfile by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showPhotos by rememberSaveable { mutableStateOf(false) }
     var themeName by rememberSaveable { mutableStateOf(ThemeMode.System.name) }
@@ -138,6 +141,9 @@ fun NovKontaktApp() {
     }
     var counters by remember {
         mutableStateOf(if (signedIn) (cached?.counters ?: Repository.Counters()) else Repository.Counters())
+    }
+    var profileEdit by remember {
+        mutableStateOf(if (signedIn) Repository.cachedProfileEdit() else null)
     }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchResults by remember {
@@ -302,6 +308,61 @@ fun NovKontaktApp() {
         }
     }
 
+    fun applyProfileEdit(saved: ProfileEdit) {
+        profileEdit = saved
+        val displayName = listOf(saved.firstName, saved.lastName)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        if (displayName.isNotBlank()) profile = profile?.copy(name = displayName)
+        profileStatus = saved.status
+        Repository.cached()?.let { snapshot ->
+            Repository.cache(
+                snapshot.copy(
+                    profile = snapshot.profile?.let { user ->
+                        if (displayName.isNotBlank()) user.copy(name = displayName) else user
+                    },
+                    profileStatus = saved.status,
+                ),
+            )
+        }
+    }
+
+    fun openEditProfile() {
+        showEditProfile = true
+        if (profileEdit != null) return
+        scope.launch {
+            Repository.profileEdit()
+                .onSuccess { profileEdit = it }
+                .onFailure { snackbarHostState.showSnackbar("Could not load your profile for editing") }
+        }
+    }
+
+    fun saveProfile(edit: ProfileEdit) {
+        scope.launch {
+            Repository.updateProfile(edit)
+                .onSuccess { saved ->
+                    applyProfileEdit(saved)
+                    snackbarHostState.showSnackbar("Profile saved")
+                }
+                .onFailure { error ->
+                    snackbarHostState.showSnackbar(error.message ?: "Could not save profile")
+                }
+        }
+    }
+
+    fun saveFavoriteMusic(value: String) {
+        scope.launch {
+            Repository.updateFavoriteMusic(value)
+                .onSuccess { saved ->
+                    profileEdit = saved
+                    snackbarHostState.showSnackbar("Favorite music saved")
+                }
+                .onFailure { error ->
+                    snackbarHostState.showSnackbar(error.message ?: "Could not save favorite music")
+                }
+        }
+    }
+
     fun openConversation(chat: Chat) {
         openChatKey = chat.id
         openChatUserId = chat.user.id
@@ -462,11 +523,12 @@ fun NovKontaktApp() {
             color = MaterialTheme.colorScheme.background,
         ) {
             BackHandler(
-                enabled = overlay != null || openVideo != null || openChat != null ||
-                    showSettings || showSearch || showPhotos,
+                enabled = overlay != null || showEditProfile || openVideo != null ||
+                    openChat != null || showSettings || showSearch || showPhotos,
             ) {
                 when {
                     overlay != null -> overlayKey = null
+                    showEditProfile -> showEditProfile = false
                     openVideo != null -> closeVideo()
                     openChat != null -> closeChat()
                     showSettings -> showSettings = false
@@ -519,11 +581,20 @@ fun NovKontaktApp() {
                             closeChat()
                             closeVideo()
                             overlayKey = null
+                            showEditProfile = false
+                            profileEdit = null
                             dataLoaded = false
                             signedIn = false
                             showSettings = false
                             selectedTab = 0
                         },
+                    )
+
+                    showEditProfile -> EditProfileScreen(
+                        initial = profileEdit,
+                        onBack = { showEditProfile = false },
+                        onSaveProfile = { edit -> saveProfile(edit) },
+                        onSaveMusic = { value -> saveFavoriteMusic(value) },
                     )
 
                     showSearch -> SearchScreen(
@@ -613,6 +684,7 @@ fun NovKontaktApp() {
                             onOpenVideo = { video -> openVideoPlayer(video) },
                             onPhotos = { showPhotos = true },
                             onSettings = { showSettings = true },
+                            onEditProfile = { openEditProfile() },
                             profileStatus = profileStatus,
                             onOpenChat = { chat -> openConversation(chat) },
                             friendList = friendList,
@@ -739,6 +811,7 @@ private fun MainShell(
     onOpenVideo: (Video) -> Unit,
     onPhotos: () -> Unit,
     onSettings: () -> Unit,
+    onEditProfile: () -> Unit,
     profileStatus: String,
     onOpenChat: (Chat) -> Unit,
     friendList: List<User>,
@@ -842,6 +915,7 @@ private fun MainShell(
                 onFriends = onFriends,
                 onVideos = onVideos,
                 onPhotos = onPhotos,
+                onEditProfile = onEditProfile,
                 modifier = Modifier.padding(padding),
             )
         }

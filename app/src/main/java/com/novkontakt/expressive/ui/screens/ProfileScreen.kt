@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Comment
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -58,6 +59,7 @@ fun ProfileScreen(
     onFriends: () -> Unit,
     onVideos: () -> Unit,
     onPhotos: () -> Unit,
+    onEditProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scroll = rememberScrollState()
@@ -75,15 +77,36 @@ fun ProfileScreen(
                     ),
                 ),
         ) {
-            IconButton(
-                onClick = onSettings,
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(12.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)),
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onPrimary)
+                IconButton(
+                    onClick = onEditProfile,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)),
+                ) {
+                    Icon(
+                        Icons.Filled.Edit,
+                        contentDescription = "Edit profile",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+                IconButton(
+                    onClick = onSettings,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)),
+                ) {
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = "Settings",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
             }
         }
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -99,11 +122,6 @@ fun ProfileScreen(
             Text(
                 status.ifBlank { "No status set" },
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                "Status is read-only on this server",
-                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(18.dp))

@@ -7,6 +7,7 @@ import com.novkontakt.expressive.data.ChatMessage
 import com.novkontakt.expressive.data.FriendRequest
 import com.novkontakt.expressive.data.Post
 import com.novkontakt.expressive.data.PostComment
+import com.novkontakt.expressive.data.ProfileEdit
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.data.Video
 import com.novkontakt.expressive.data.VideoSort
@@ -36,6 +37,9 @@ object Repository {
     private val searchCache = mutableMapOf<String, List<User>>()
     private val videoListCache = mutableMapOf<VideoSort, List<Video>>()
     private val videoDetailCache = mutableMapOf<String, Video>()
+
+    @Volatile
+    private var profileEditCache: ProfileEdit? = null
 
     /** Last complete response set, kept only in process memory for rotation. */
     fun cached(): Snapshot? = snapshot
@@ -76,8 +80,15 @@ object Repository {
         synchronized(videoDetailCache) { videoDetailCache[video.id] = video }
     }
 
+    fun cachedProfileEdit(): ProfileEdit? = profileEditCache
+
+    fun cacheProfileEdit(edit: ProfileEdit) {
+        profileEditCache = edit
+    }
+
     fun clearCache() {
         snapshot = null
+        profileEditCache = null
         synchronized(messageCache) { messageCache.clear() }
         synchronized(searchCache) { searchCache.clear() }
         synchronized(videoListCache) { videoListCache.clear() }
@@ -220,6 +231,62 @@ object Repository {
         )
     }
 
+    private val profileFirstNameRegex = Regex("""name="first_name"[^>]*value="([^"]*)"""")
+    private val profileLastNameRegex = Regex("""name="last_name"[^>]*value="([^"]*)"""")
+    private val profileStatusRegex = Regex(
+        """<textarea name="status"[^>]*>(.*?)</textarea>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
+    private val favoriteMusicRegex = Regex(
+        """<textarea name="favorite_music"[^>]*>(.*?)</textarea>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
+
+    suspend fun profileEdit(): Result<ProfileEdit> = runCatching {
+        val loaded = parseProfileEdit(ApiClient.dashboardHtml("profile.php"))
+        cacheProfileEdit(loaded)
+        loaded
+    }
+
+    suspend fun updateProfile(edit: ProfileEdit): Result<ProfileEdit> = runCatching {
+        ApiClient.dashboardPost(
+            "profile.php",
+            mapOf(
+                "update_profile" to "1",
+                "first_name" to edit.firstName.trim(),
+                "last_name" to edit.lastName.trim(),
+                "status" to edit.status.trim(),
+            ),
+        )
+        val saved = profileEdit().getOrThrow()
+        if (!sameText(saved.firstName, edit.firstName) ||
+            !sameText(saved.lastName, edit.lastName) ||
+            !sameText(saved.status, edit.status)
+        ) {
+            throw ApiClient.ApiException("The server did not save those profile changes")
+        }
+        saved
+    }
+
+    suspend fun updateFavoriteMusic(value: String): Result<ProfileEdit> = runCatching {
+        ApiClient.dashboardPost(
+            "profile.php",
+            mapOf("update_music" to "1", "favorite_music" to value.trim()),
+        )
+        val saved = profileEdit().getOrThrow()
+        if (!sameText(saved.favoriteMusic, value)) {
+            throw ApiClient.ApiException("The server did not save the favorite music")
+        }
+        saved
+    }
+
+    private fun parseProfileEdit(html: String): ProfileEdit = ProfileEdit(
+        firstName = profileFirstNameRegex.first(html)?.let(::oneLine).orEmpty(),
+        lastName = profileLastNameRegex.first(html)?.let(::oneLine).orEmpty(),
+        status = profileStatusRegex.first(html)?.let(::plainHtml).orEmpty(),
+        favoriteMusic = favoriteMusicRegex.first(html)?.let(::plainHtml).orEmpty(),
+    )
+
     suspend fun videos(sort: VideoSort): Result<List<Video>> = runCatching {
         val html = ApiClient.dashboardHtml("my_videos.php?sort=${sort.value}")
         val loaded = parseVideoCards(html)
@@ -264,6 +331,9 @@ object Repository {
 
     private fun oneLine(value: String): String =
         plainHtml(value).replace(Regex("""\s+"""), " ").trim()
+
+    private fun sameText(saved: String, sent: String): Boolean =
+        saved.trim().replace("\r\n", "\n") == sent.trim().replace("\r\n", "\n")
 
     private fun dashboardMediaUrl(path: String?): String? {
         if (path.isNullOrBlank()) return null

@@ -43,7 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.novkontakt.expressive.data.Chat
 import com.novkontakt.expressive.data.ChatMessage
 import com.novkontakt.expressive.data.FriendRequest
@@ -81,7 +83,7 @@ private sealed interface Overlay {
 
 private val tabs = listOf(
     Triple("News", Icons.Filled.Home, "Feed"),
-    Triple("Messages", Icons.Filled.Email, "Chats"),
+    Triple("Chats", Icons.Filled.Email, "Chats"),
     Triple("Friends", Icons.Filled.People, "Friends"),
     Triple("Videos", Icons.Filled.VideoLibrary, "Videos"),
     Triple("Profile", Icons.Filled.Person, "Profile"),
@@ -957,7 +959,7 @@ private fun MainShell(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar(
-                modifier = Modifier.height(84.dp),
+                modifier = Modifier.height(96.dp),
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 tonalElevation = 0.dp,
             ) {
@@ -981,7 +983,15 @@ private fun MainShell(
                                 Icon(icon, contentDescription = label)
                             }
                         },
-                        label = { Text(label) },
+                        alwaysShowLabel = true,
+                        label = {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,

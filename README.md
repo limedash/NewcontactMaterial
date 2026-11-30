@@ -22,8 +22,9 @@ against the live service:
 - `GET /api/index.php?action=<action>` for `get_profile`, `get_posts`,
   `get_dialogs`, `get_messages`, `get_friends`, `get_post_comments`, `search_users`
   (post comments are also embedded in each `get_posts` item)
-- `POST /api/index.php?action=create_post`, `action=send_message`, and
-  `action=add_friend` (form field `friend_id`)
+- `POST /api/index.php?action=send_message` and `action=add_friend` (form field `friend_id`)
+- `POST /dashboard/post.php` multipart composer with `message` and optional
+  `image`, `audio` and `video` file parts
 - `POST /dashboard/comment.php` for new comments
 - `GET /api/router.php?access_token=...&method=friends.getRequests` for incoming requests
 - `POST /api/router.php?access_token=...&method=friends.acceptRequest|friends.rejectRequest`
@@ -42,8 +43,8 @@ against the live service:
   thumbnails: `/dashboard/thumbnails/<file>`
 
 Auth uses the `PHPSESSID` cookie plus a bearer `access_token`; both are kept in
-private app preferences. Writes (`create_post`, `send_message`, comments,
-friend requests, video likes) go through the same API and are never simulated
+private app preferences. Writes (posts with attachments, `send_message`, comments,
+friend requests, video likes) go through the same backend and are never simulated
 locally. If a
 request fails, the app shows an error and leaves the UI unchanged. The write
 paths were verified live against the test account.
@@ -68,7 +69,12 @@ grid is refreshed. Friend requests are sent through `add_friend`; incoming reque
 accepted/rejected through `router.php`. Profile name, status, favorite music and
 the profile photo are saved through the real `dashboard/profile.php` forms. The
 photo is posted as a multipart `avatar` file with `update_avatar=1`, then
-verified against `get_profile` before the UI changes. The backend has no
+verified against `get_profile` before the UI changes. The post composer submits
+`post.php` as multipart form data, so a post can carry a photo, audio and a
+video at the same time. Video attachments use a generated random file name; the
+server automatically creates a Videos entry with that name and links it from
+the post through `video_id`. The saved post is re-read from `get_posts` before
+the feed changes. The backend has no
 endpoint for a photo library, so the Photos tab is not shown. Post/comment
 likes and removing friends are also unavailable. Music has no player endpoint,
 so there is no music screen; favorite music is editable only as profile text.
@@ -92,7 +98,7 @@ displayed version always matches the installed APK.
 | Videos section | Server-backed video grid, real uploads, playback and real video likes |
 | `ProfileActivity`, wall | Real profile counts, editable name/status/favorite music and server-backed wall preview |
 | Menus / settings XML | Settings screen with theme mode, dynamic color toggle |
-| `NewPostActivity`, comments | Composer and detail sheet wired to the backend |
+| `NewPostActivity`, comments | Composer with real photo/audio/video attachments, detail sheet with media playback |
 | Search / photo viewer | Server-backed people search; unsupported photo library removed |
 
 ## Material 3 Expressive details

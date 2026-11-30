@@ -1,5 +1,7 @@
 package com.novkontakt.expressive.data
 
+import android.net.Uri
+
 data class User(
     val id: String,
     val name: String,
@@ -30,7 +32,19 @@ data class Post(
     val text: String,
     val comments: Int,
     val imageUrl: String? = null,
+    val audioUrl: String? = null,
+    val videoId: String? = null,
+    val videoTitle: String? = null,
+    val videoThumbnailUrl: String? = null,
     val commentList: List<PostComment> = emptyList(),
+)
+
+/** A new post and its optional real dashboard attachments. */
+data class PostDraft(
+    val text: String = "",
+    val image: Uri? = null,
+    val audio: Uri? = null,
+    val video: Uri? = null,
 )
 
 data class Chat(

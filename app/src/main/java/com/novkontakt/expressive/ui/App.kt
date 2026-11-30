@@ -362,6 +362,16 @@ fun NovKontaktApp() {
         }
     }
 
+    /** Opens a video referenced by a post attachment using the real video page. */
+    fun openVideoId(id: String) {
+        scope.launch {
+            val result = Repository.cachedVideo(id)?.let { Result.success(it) } ?: Repository.video(id)
+            result
+                .onSuccess { openVideoPlayer(it) }
+                .onFailure { snackbarHostState.showSnackbar("Could not load this video") }
+        }
+    }
+
     fun toggleVideoLike(video: Video) {
         scope.launch {
             Repository.toggleVideoLike(video.id)
@@ -844,6 +854,7 @@ fun NovKontaktApp() {
                             videoSort = videoSort,
                             onVideoSort = { videoSort = it },
                             onOpenVideo = { video -> openVideoPlayer(video) },
+                            onOpenVideoId = { id -> openVideoId(id) },
                             onUploadVideo = { showUploadVideo = true },
                             onSettings = { showSettings = true },
                             onEditProfile = { openEditProfile() },
@@ -900,16 +911,18 @@ fun NovKontaktApp() {
                 when (current) {
                     Overlay.NewPost -> NewPostSheet(
                         onDismiss = { overlayKey = null },
-                        onPost = { text ->
+                        onPost = { draft ->
                             overlayKey = null
                             selectedTab = 0
                             scope.launch {
-                                val published = Repository.createPost(text).getOrNull() == true
-                                if (published) {
+                                val result = Repository.createPost(context, draft)
+                                if (result.isSuccess) {
                                     loadRemoteData()
                                     snackbarHostState.showSnackbar("Your post is live")
                                 } else {
-                                    snackbarHostState.showSnackbar("Could not publish post")
+                                    snackbarHostState.showSnackbar(
+                                        result.exceptionOrNull()?.message ?: "Could not publish post",
+                                    )
                                 }
                             }
                         },
@@ -919,6 +932,7 @@ fun NovKontaktApp() {
                         post = current.post,
                         onDismiss = { overlayKey = null },
                         onOpenUser = { user -> openUserProfile(user) },
+                        onOpenVideo = { id -> openVideoId(id) },
                         onAddComment = { text ->
                             scope.launch {
                                 val pid = current.post.id.toIntOrNull()
@@ -974,6 +988,7 @@ private fun MainShell(
     videoSort: VideoSort,
     onVideoSort: (VideoSort) -> Unit,
     onOpenVideo: (Video) -> Unit,
+    onOpenVideoId: (String) -> Unit,
     onUploadVideo: () -> Unit,
     onSettings: () -> Unit,
     onEditProfile: () -> Unit,
@@ -1051,6 +1066,7 @@ private fun MainShell(
                 user = user,
                 onOpenPost = onOpenPost,
                 onOpenUser = onOpenProfile,
+                onOpenVideo = onOpenVideoId,
                 onSearch = onSearch,
                 onProfile = { onTab(4) },
                 modifier = Modifier.padding(padding),
@@ -1093,6 +1109,7 @@ private fun MainShell(
                 onFriends = onFriends,
                 onVideos = onVideos,
                 onEditProfile = onEditProfile,
+                onOpenVideo = onOpenVideoId,
                 modifier = Modifier.padding(padding),
             )
         }

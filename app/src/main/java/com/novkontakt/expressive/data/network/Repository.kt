@@ -9,6 +9,7 @@ import com.novkontakt.expressive.data.ChatMessage
 import com.novkontakt.expressive.data.FriendRequest
 import com.novkontakt.expressive.data.Post
 import com.novkontakt.expressive.data.PostComment
+import com.novkontakt.expressive.data.PostDraft
 import com.novkontakt.expressive.data.ProfileEdit
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.data.UserProfile
@@ -16,6 +17,7 @@ import com.novkontakt.expressive.data.Video
 import com.novkontakt.expressive.data.VideoSort
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 /** Maps the legacy NovKontakt PHP API onto the Compose app's domain models. */
 object Repository {
@@ -46,6 +48,7 @@ object Repository {
     private val userProfileCache = mutableMapOf<String, UserProfile>()
     private val commentAvatarCache = mutableMapOf<Int, String>()
     private val badgeCache = mutableMapOf<Int, Pair<Boolean, Boolean>>()
+    private val postVideoCache = mutableMapOf<String, Pair<String, String?>>()
     private var badgesLoaded = false
 
     /** Last complete response set, kept only in process memory for rotation. */
@@ -115,7 +118,10 @@ object Repository {
     suspend fun refreshDashboardBadges() {
         listOf("", "friends.php", "messages.php").forEach { path ->
             runCatching { ApiClient.dashboardHtml(path) }
-                .getOrNull()?.let(::parseDashboardBadges)
+                .getOrNull()?.let { html ->
+                    parseDashboardBadges(html)
+                    parsePostVideoPreviews(html)
+                }
         }
         badgesLoaded = true
     }
@@ -128,6 +134,23 @@ object Repository {
         """<a\s+href="(?:profile\.php\?id=|messages\.php\?to=)(\d+)"[^>]*>(.*?)</a>""",
         RegexOption.DOT_MATCHES_ALL,
     )
+    private val postVideoPreviewRegex = Regex(
+        """<div class="video-preview">\s*<a href="video\.php\?id=(\d+)"[^>]*>(.*?)</a>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
+
+    private fun parsePostVideoPreviews(html: String) {
+        postVideoPreviewRegex.findAll(html).forEach { match ->
+            val id = match.groupValues[1]
+            val body = match.groupValues[2]
+            val title = Regex("""<div class="video-preview-title">(.*?)</div>""", RegexOption.DOT_MATCHES_ALL)
+                .first(body)?.let(::oneLine)?.ifBlank { "Video" } ?: "Video"
+            val thumb = Regex("<img src=\"([^\"]+)\"").first(body)
+            synchronized(postVideoCache) {
+                postVideoCache[id] = title to dashboardMediaUrl(thumb)
+            }
+        }
+    }
 
     private fun parseDashboardBadges(html: String) {
         dashboardBadgeRegex.findAll(html).forEach { match ->
@@ -158,6 +181,7 @@ object Repository {
         synchronized(userProfileCache) { userProfileCache.clear() }
         synchronized(commentAvatarCache) { commentAvatarCache.clear() }
         synchronized(badgeCache) { badgeCache.clear() }
+        synchronized(postVideoCache) { postVideoCache.clear() }
         badgesLoaded = false
     }
 
@@ -196,6 +220,9 @@ object Repository {
             val authorId = p.optInt("user_id")
             val avatar = p.optString("avatar", "")
             val image = p.optString("image", "")
+            val audio = p.optString("audio", "")
+            val videoId = p.optString("video_id", "").takeIf { it.isNotBlank() && it != "0" }
+            val videoInfo = videoId?.let { synchronized(postVideoCache) { postVideoCache[it] } }
             Post(
                 id = id.toString(),
                 author = apiUser(
@@ -210,6 +237,10 @@ object Repository {
                 text = p.optString("message", ""),
                 comments = p.optInt("comment_count", 0),
                 imageUrl = ApiClient.uploadUrl(image).ifBlank { null },
+                audioUrl = ApiClient.uploadUrl(audio).ifBlank { null },
+                videoId = videoId,
+                videoTitle = videoInfo?.first,
+                videoThumbnailUrl = videoInfo?.second,
                 commentList = p.optJSONArray("comments").comments(),
             )
         }
@@ -543,6 +574,51 @@ object Repository {
         return "video.$fallback"
     }
 
+    private fun attachmentFileName(name: String?, mime: String, fallback: String): String {
+        val original = name?.substringAfterLast('/').orEmpty()
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(120)
+        if (original.substringAfterLast('.', "").isNotBlank()) return original
+        return "$fallback.${extensionForMime(mime)}"
+    }
+
+    /** The dashboard derives video titles from the uploaded file name. */
+    private fun randomVideoFileName(mime: String): String {
+        val id = UUID.randomUUID().toString().replace("-", "").take(12)
+        return "video_$id.${extensionForMime(mime)}"
+    }
+
+    private fun extensionForMime(mime: String): String = when (mime) {
+        "image/png" -> "png"
+        "image/webp" -> "webp"
+        "image/gif" -> "gif"
+        "image/jpeg", "image/jpg" -> "jpg"
+        "audio/mpeg", "audio/mp3" -> "mp3"
+        "audio/x-wav", "audio/wav" -> "wav"
+        "audio/ogg" -> "ogg"
+        "audio/mp4", "audio/x-m4a" -> "m4a"
+        "video/webm" -> "webm"
+        "video/ogg", "application/ogg" -> "ogg"
+        "video/quicktime" -> "mov"
+        "video/mp4" -> "mp4"
+        else -> "bin"
+    }
+
+    private fun readAttachment(
+        context: Context,
+        uri: Uri,
+        maxBytes: Int,
+        label: String,
+    ): ByteArray {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw ApiClient.ApiException("Could not read that $label")
+        if (bytes.isEmpty()) throw ApiClient.ApiException("That $label is empty")
+        if (bytes.size > maxBytes) {
+            throw ApiClient.ApiException("The $label is too large (max ${maxBytes / 1024 / 1024} MB)")
+        }
+        return bytes
+    }
+
     private fun uploadFileName(name: String?, mime: String): String {
         val original = name?.substringAfterLast('/').orEmpty()
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -663,8 +739,79 @@ object Repository {
         )
     }
 
-    suspend fun createPost(text: String): Result<Boolean> = runCatching {
-        ApiClient.ajax("create_post", mapOf("message" to text), post = true).optBoolean("success")
+    /** Publishes through the real multipart post composer, including optional media. */
+    suspend fun createPost(
+        context: Context,
+        draft: PostDraft,
+    ): Result<Boolean> = runCatching {
+        val text = draft.text.trim()
+        val hasMedia = draft.image != null || draft.audio != null || draft.video != null
+        if (text.isBlank() && !hasMedia) {
+            throw ApiClient.ApiException("Write something or attach a file")
+        }
+        if (text.length > 2000) throw ApiClient.ApiException("Posts are limited to 2000 characters")
+
+        val files = mutableListOf<ApiClient.UploadFile>()
+        draft.image?.let { uri ->
+            val mime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+            if (!mime.startsWith("image/")) {
+                throw ApiClient.ApiException("Choose a photo for the image attachment")
+            }
+            files += ApiClient.UploadFile(
+                part = "image",
+                fileName = attachmentFileName(displayName(context, uri), mime, "photo"),
+                mimeType = mime,
+                bytes = readAttachment(context, uri, 20 * 1024 * 1024, "photo"),
+            )
+        }
+        draft.audio?.let { uri ->
+            val mime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+            if (!mime.startsWith("audio/")) {
+                throw ApiClient.ApiException("Choose an audio file for the audio attachment")
+            }
+            files += ApiClient.UploadFile(
+                part = "audio",
+                fileName = attachmentFileName(displayName(context, uri), mime, "audio"),
+                mimeType = mime,
+                bytes = readAttachment(context, uri, 50 * 1024 * 1024, "audio file"),
+            )
+        }
+        draft.video?.let { uri ->
+            val mime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+            if (!mime.startsWith("video/") && mime != "application/ogg") {
+                throw ApiClient.ApiException("Choose a video for the video attachment")
+            }
+            files += ApiClient.UploadFile(
+                part = "video",
+                fileName = randomVideoFileName(mime),
+                mimeType = mime,
+                bytes = readAttachment(context, uri, 100 * 1024 * 1024, "video"),
+            )
+        }
+
+        val response = ApiClient.dashboardUploadMulti(
+            path = "post.php",
+            fields = mapOf("message" to text),
+            files = files,
+        )
+        val feed = response.substringAfter("<h2>Последние записи</h2>", response)
+        val newId = Regex("""id="post-(\d+)"""").first(feed)
+            ?: throw ApiClient.ApiException("The server did not confirm the post")
+        val saved = posts(limit = 20).getOrThrow().firstOrNull { it.id == newId }
+            ?: throw ApiClient.ApiException("The post was not saved")
+        if (!sameText(saved.text, text)) {
+            throw ApiClient.ApiException("The server did not save that message")
+        }
+        if (draft.image != null && saved.imageUrl.isNullOrBlank()) {
+            throw ApiClient.ApiException("The server did not save the photo")
+        }
+        if (draft.audio != null && saved.audioUrl.isNullOrBlank()) {
+            throw ApiClient.ApiException("The server did not save the audio")
+        }
+        if (draft.video != null && saved.videoId.isNullOrBlank()) {
+            throw ApiClient.ApiException("The server did not save the video")
+        }
+        true
     }
 
     suspend fun sendMessage(toUserId: Int, text: String): Result<Boolean> = runCatching {

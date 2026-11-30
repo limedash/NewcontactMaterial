@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Keep this in sync with the GitHub release tag (v1.1.0).
-val appVersion = "1.1.0"
+// Keep this in sync with the GitHub release tag (v1.2.0).
+val appVersion = "1.2.0"
 
 android {
     namespace = "com.novkontakt.expressive"

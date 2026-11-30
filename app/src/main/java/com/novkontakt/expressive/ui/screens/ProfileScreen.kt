@@ -46,7 +46,7 @@ import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
 import com.novkontakt.expressive.ui.components.NameWithBadges
-import com.novkontakt.expressive.ui.components.PostMedia
+import com.novkontakt.expressive.ui.components.PostAttachments
 import com.novkontakt.expressive.ui.components.StatPill
 
 @Composable
@@ -59,6 +59,7 @@ fun ProfileScreen(
     onFriends: () -> Unit,
     onVideos: () -> Unit,
     onEditProfile: () -> Unit,
+    onOpenVideo: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scroll = rememberScrollState()
@@ -175,13 +176,8 @@ fun ProfileScreen(
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(latest.text, style = MaterialTheme.typography.bodyMedium)
-                        if (!latest.imageUrl.isNullOrBlank()) {
-                            Spacer(Modifier.height(12.dp))
-                            PostMedia(
-                                imageUrl = latest.imageUrl,
-                                modifier = Modifier.fillMaxWidth().height(140.dp),
-                            )
-                        }
+                        Spacer(Modifier.height(12.dp))
+                        PostAttachments(post = latest, onOpenVideo = onOpenVideo)
                     }
                 }
             }

@@ -1,5 +1,7 @@
 package com.novkontakt.expressive.ui.components
 
+import android.media.MediaPlayer
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,18 +19,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Construction
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.novkontakt.expressive.data.Post
 import com.novkontakt.expressive.data.User
 
 /** A friendly, generated avatar: gradient + initials, no network needed. */
@@ -159,6 +173,143 @@ fun PostMedia(
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentScale = ContentScale.Crop,
     )
+}
+
+/** Renders the photo, audio and video attachments returned by the real post API. */
+@Composable
+fun PostAttachments(
+    post: Post,
+    onOpenVideo: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!post.imageUrl.isNullOrBlank()) {
+            PostMedia(
+                imageUrl = post.imageUrl,
+                modifier = Modifier.fillMaxWidth().height(190.dp),
+            )
+        }
+        if (!post.audioUrl.isNullOrBlank()) {
+            AudioAttachment(post.audioUrl)
+        }
+        val videoId = post.videoId
+        if (!videoId.isNullOrBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onOpenVideo(videoId) }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val thumbnail = post.videoThumbnailUrl
+                if (!thumbnail.isNullOrBlank()) {
+                    AsyncImage(
+                        model = thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(MaterialTheme.shapes.medium),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.PlayCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        post.videoTitle ?: "Video",
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "Watch video",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    Icons.Filled.PlayCircle,
+                    contentDescription = "Open video",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioAttachment(url: String) {
+    val context = LocalContext.current
+    var playing by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val player = remember { MediaPlayer() }
+
+    DisposableEffect(player) {
+        onDispose { runCatching { player.release() } }
+    }
+
+    Button(
+        onClick = {
+            if (playing) {
+                runCatching { player.pause() }
+                playing = false
+            } else {
+                failed = false
+                runCatching {
+                    player.reset()
+                    player.setDataSource(context, Uri.parse(url))
+                    player.setOnPreparedListener { mp ->
+                        runCatching { mp.start() }
+                        playing = true
+                    }
+                    player.setOnCompletionListener { playing = false }
+                    player.setOnErrorListener { _, _, _ ->
+                        failed = true
+                        playing = false
+                        true
+                    }
+                    player.prepareAsync()
+                }.onFailure {
+                    failed = true
+                }
+            }
+        },
+        enabled = !failed,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(
+            if (playing) Icons.Filled.Pause else Icons.Filled.Audiotrack,
+            contentDescription = null,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            when {
+                failed -> "Audio unavailable"
+                playing -> "Pause audio"
+                else -> "Play audio"
+            },
+        )
+        if (!failed && !playing) {
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+        }
+    }
 }
 
 @Composable

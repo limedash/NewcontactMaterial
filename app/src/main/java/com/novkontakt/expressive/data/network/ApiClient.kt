@@ -168,7 +168,14 @@ object ApiClient {
             "application/x-www-form-urlencoded; charset=UTF-8",
         )
 
-    /** Uploads a real multipart file to the legacy dashboard profile form. */
+    data class UploadFile(
+        val part: String,
+        val fileName: String,
+        val mimeType: String,
+        val bytes: ByteArray,
+    )
+
+    /** Uploads a real multipart file to a legacy dashboard form. */
     suspend fun dashboardUpload(
         path: String,
         fields: Map<String, String>,
@@ -176,19 +183,27 @@ object ApiClient {
         fileName: String,
         mimeType: String,
         bytes: ByteArray,
+    ): String = dashboardUploadMulti(
+        path,
+        fields,
+        listOf(UploadFile(filePart, fileName, mimeType, bytes)),
+    )
+
+    /** Uploads several multipart files in one request, as the post composer does. */
+    suspend fun dashboardUploadMulti(
+        path: String,
+        fields: Map<String, String>,
+        files: List<UploadFile>,
     ): String = withContext(Dispatchers.IO) {
         val boundary = "NovKontaktBoundary${System.nanoTime()}"
-        val body = multipartBody(boundary, fields, filePart, fileName, mimeType, bytes)
+        val body = multipartBody(boundary, fields, files)
         dashboardRequest(path, body, "multipart/form-data; boundary=$boundary")
     }
 
     private fun multipartBody(
         boundary: String,
         fields: Map<String, String>,
-        filePart: String,
-        fileName: String,
-        mimeType: String,
-        bytes: ByteArray,
+        files: List<UploadFile>,
     ): ByteArray = ByteArrayOutputStream().use { out ->
         fun write(value: String) = out.write(value.toByteArray(Charsets.UTF_8))
         fields.forEach { (name, value) ->
@@ -197,11 +212,14 @@ object ApiClient {
             write(multipartText(value))
             write("\r\n")
         }
-        write("--$boundary\r\n")
-        write("Content-Disposition: form-data; name=\"${multipartText(filePart)}\"; filename=\"${multipartText(fileName)}\"\r\n")
-        write("Content-Type: $mimeType\r\n\r\n")
-        out.write(bytes)
-        write("\r\n--$boundary--\r\n")
+        files.forEach { file ->
+            write("--$boundary\r\n")
+            write("Content-Disposition: form-data; name=\"${multipartText(file.part)}\"; filename=\"${multipartText(file.fileName)}\"\r\n")
+            write("Content-Type: ${file.mimeType}\r\n\r\n")
+            out.write(file.bytes)
+            write("\r\n")
+        }
+        write("--$boundary--\r\n")
         out.toByteArray()
     }
 

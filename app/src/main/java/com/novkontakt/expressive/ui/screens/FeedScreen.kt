@@ -34,7 +34,7 @@ import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
 import com.novkontakt.expressive.ui.components.HeaderGreeting
 import com.novkontakt.expressive.ui.components.NameWithBadges
-import com.novkontakt.expressive.ui.components.PostMedia
+import com.novkontakt.expressive.ui.components.PostAttachments
 
 @Composable
 fun FeedScreen(
@@ -42,6 +42,7 @@ fun FeedScreen(
     user: User,
     onOpenPost: (Post) -> Unit,
     onOpenUser: (User) -> Unit,
+    onOpenVideo: (String) -> Unit,
     onSearch: () -> Unit,
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
@@ -72,6 +73,7 @@ fun FeedScreen(
                     post = post,
                     onComment = { onOpenPost(post) },
                     onOpenUser = onOpenUser,
+                    onOpenVideo = onOpenVideo,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -85,6 +87,7 @@ fun PostCard(
     post: Post,
     onComment: () -> Unit,
     onOpenUser: (User) -> Unit,
+    onOpenVideo: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
@@ -115,16 +118,8 @@ fun PostCard(
             }
             Spacer(Modifier.height(12.dp))
             Text(post.text, style = MaterialTheme.typography.bodyLarge)
-            if (!post.imageUrl.isNullOrBlank()) {
-                Spacer(Modifier.height(14.dp))
-                PostMedia(
-                    imageUrl = post.imageUrl,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(190.dp)
-                        .clickable(onClick = onComment),
-                )
-            }
+            Spacer(Modifier.height(14.dp))
+            PostAttachments(post = post, onOpenVideo = onOpenVideo)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(

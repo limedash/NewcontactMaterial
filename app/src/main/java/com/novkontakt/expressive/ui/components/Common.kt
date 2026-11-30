@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +84,62 @@ fun Avatar(
                     .clip(CircleShape)
                     .background(Color(0xFF35C26B))
                     .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+            )
+        }
+    }
+}
+
+/** Server-backed verified/developer markers used next to names on the dashboard. */
+@Composable
+fun NameWithBadges(
+    user: User,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    maxLines: Int = 1,
+    modifier: Modifier = Modifier,
+) {
+    NameWithBadges(
+        name = user.name,
+        verified = user.verified,
+        isDeveloper = user.isDeveloper,
+        style = style,
+        maxLines = maxLines,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun NameWithBadges(
+    name: String,
+    verified: Boolean,
+    isDeveloper: Boolean,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    maxLines: Int = 1,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            name,
+            style = style,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (verified) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = "Verified",
+                tint = Color(0xFF2196F3),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        if (isDeveloper) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                Icons.Filled.Construction,
+                contentDescription = "Developer",
+                tint = Color(0xFF8E5CF5),
+                modifier = Modifier.size(16.dp),
             )
         }
     }

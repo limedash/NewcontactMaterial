@@ -49,6 +49,7 @@ import com.novkontakt.expressive.data.ChatMessage
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
+import com.novkontakt.expressive.ui.components.NameWithBadges
 
 @Composable
 fun ChatScreen(
@@ -96,8 +97,8 @@ fun ChatScreen(
             )
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    chat.user.name,
+                NameWithBadges(
+                    user = chat.user,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.clickable { onOpenProfile(chat.user) },
                 )

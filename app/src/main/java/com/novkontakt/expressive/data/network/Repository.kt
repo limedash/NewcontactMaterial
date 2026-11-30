@@ -45,6 +45,8 @@ object Repository {
     private var profileEditCache: ProfileEdit? = null
     private val userProfileCache = mutableMapOf<String, UserProfile>()
     private val commentAvatarCache = mutableMapOf<Int, String>()
+    private val badgeCache = mutableMapOf<Int, Pair<Boolean, Boolean>>()
+    private var badgesLoaded = false
 
     /** Last complete response set, kept only in process memory for rotation. */
     fun cached(): Snapshot? = snapshot
@@ -105,6 +107,47 @@ object Repository {
         synchronized(commentAvatarCache) { commentAvatarCache.remove(userId) }
     }
 
+    fun cachedBadges(userId: Int): Pair<Boolean, Boolean>? = synchronized(badgeCache) {
+        badgeCache[userId]
+    }
+
+    /** Reads the verified/developer markers shown beside names on the PHP dashboard. */
+    suspend fun refreshDashboardBadges() {
+        listOf("", "friends.php", "messages.php").forEach { path ->
+            runCatching { ApiClient.dashboardHtml(path) }
+                .getOrNull()?.let(::parseDashboardBadges)
+        }
+        badgesLoaded = true
+    }
+
+    private suspend fun ensureDashboardBadges() {
+        if (!badgesLoaded) refreshDashboardBadges()
+    }
+
+    private val dashboardBadgeRegex = Regex(
+        """<a\s+href="(?:profile\.php\?id=|messages\.php\?to=)(\d+)"[^>]*>(.*?)</a>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
+
+    private fun parseDashboardBadges(html: String) {
+        dashboardBadgeRegex.findAll(html).forEach { match ->
+            val id = match.groupValues[1].toIntOrNull() ?: return@forEach
+            val body = match.groupValues[2]
+            val badges = body.contains("img/verified.png") to body.contains("img/dev.png")
+            synchronized(badgeCache) { badgeCache[id] = badges }
+        }
+    }
+
+    private suspend fun badgesForUser(userId: Int): Pair<Boolean, Boolean> {
+        if (userId <= 0) return false to false
+        cachedBadges(userId)?.let { return it }
+        val html = runCatching { ApiClient.dashboardHtml("profile.php?id=$userId") }
+            .getOrNull().orEmpty()
+        val badges = headerBadges(html)
+        synchronized(badgeCache) { badgeCache[userId] = badges }
+        return badges
+    }
+
     fun clearCache() {
         snapshot = null
         profileEditCache = null
@@ -114,20 +157,28 @@ object Repository {
         synchronized(videoDetailCache) { videoDetailCache.clear() }
         synchronized(userProfileCache) { userProfileCache.clear() }
         synchronized(commentAvatarCache) { commentAvatarCache.clear() }
+        synchronized(badgeCache) { badgeCache.clear() }
+        badgesLoaded = false
     }
 
     suspend fun profile(): Result<User> = runCatching {
         val json = ApiClient.ajax("get_profile")
         val p = json.optJSONObject("profile") ?: json
         ApiClient.rememberUserId(p.optInt("id", ApiClient.currentUserId))
+        val ownId = p.optInt("id", ApiClient.currentUserId)
+        val badges = runCatching { ApiClient.dashboardHtml("profile.php") }
+            .getOrNull()?.let(::headerBadges)
+        badges?.let { found -> synchronized(badgeCache) { badgeCache[ownId] = found } }
         apiUser(
-            id = p.optInt("id", ApiClient.currentUserId),
+            id = ownId,
             first = p.optString("first_name", ""),
             last = p.optString("last_name", ""),
             avatar = p.optString("avatar", ""),
             status = p.optString("status", ""),
             friends = p.optInt("friends_count", 0),
             posts = p.optInt("posts_count", 0),
+            verified = badges?.first ?: false,
+            isDeveloper = badges?.second ?: false,
         )
     }
 
@@ -152,6 +203,8 @@ object Repository {
                     first = p.optString("first_name", ""),
                     last = p.optString("last_name", ""),
                     avatar = avatar,
+                    verified = p.optInt("verified", 0) == 1,
+                    isDeveloper = p.optInt("is_dev", 0) == 1,
                 ),
                 time = prettyTime(p.optString("date", "")),
                 text = p.optString("message", ""),
@@ -163,9 +216,11 @@ object Repository {
     }
 
     suspend fun dialogs(): Result<List<Chat>> = runCatching {
+        ensureDashboardBadges()
         val json = ApiClient.ajax("get_dialogs")
         json.optJSONArray("dialogs").objects().map { d ->
             val id = d.optInt("id")
+            val badges = cachedBadges(id) ?: badgesForUser(id)
             Chat(
                 id = id.toString(),
                 user = apiUser(
@@ -174,6 +229,8 @@ object Repository {
                     last = d.optString("last_name", ""),
                     avatar = d.optString("avatar", ""),
                     online = false,
+                    verified = badges.first,
+                    isDeveloper = badges.second,
                 ),
                 preview = d.optString("last_message", ""),
                 time = prettyTime(d.optString("last_message_time", "")),
@@ -200,30 +257,40 @@ object Repository {
     }
 
     suspend fun friends(): Result<List<User>> = runCatching {
+        ensureDashboardBadges()
         val json = ApiClient.ajax("get_friends")
         json.optJSONArray("friends").objects().map { f ->
+            val id = f.optInt("id")
+            val badges = cachedBadges(id) ?: badgesForUser(id)
             apiUser(
-                id = f.optInt("id"),
+                id = id,
                 first = f.optString("first_name", ""),
                 last = f.optString("last_name", ""),
                 avatar = f.optString("avatar", ""),
+                verified = badges.first,
+                isDeveloper = badges.second,
             )
         }
     }
 
     suspend fun requests(): Result<List<FriendRequest>> = runCatching {
+        ensureDashboardBadges()
         val json = ApiClient.router(
             "friends.getRequests",
             mapOf("direction" to "incoming"),
         )
         val items = json.optJSONObject("response")?.optJSONArray("items") ?: json.optJSONArray("items")
         items.objects().map { r ->
+            val id = r.optInt("id")
+            val badges = cachedBadges(id) ?: badgesForUser(id)
             FriendRequest(
                 user = apiUser(
-                    id = r.optInt("id"),
+                    id = id,
                     first = r.optString("first_name", ""),
                     last = r.optString("last_name", ""),
                     avatar = r.optString("avatar", ""),
+                    verified = badges.first,
+                    isDeveloper = badges.second,
                 ),
                 mutual = r.optInt("mutual", 0),
             )
@@ -231,13 +298,18 @@ object Repository {
     }
 
     suspend fun search(query: String): Result<List<User>> = runCatching {
+        ensureDashboardBadges()
         val json = ApiClient.ajax("search_users", mapOf("query" to query))
         val results = json.optJSONArray("users").objects().map { u ->
+            val id = u.optInt("id")
+            val badges = cachedBadges(id) ?: badgesForUser(id)
             apiUser(
-                id = u.optInt("id"),
+                id = id,
                 first = u.optString("first_name", ""),
                 last = u.optString("last_name", ""),
                 avatar = u.optString("avatar", ""),
+                verified = badges.first,
+                isDeveloper = badges.second,
             )
         }
         cacheSearch(query.trim(), results)
@@ -262,6 +334,12 @@ object Repository {
         """<textarea name="favorite_music"[^>]*>(.*?)</textarea>""",
         RegexOption.DOT_MATCHES_ALL,
     )
+    private val profileHeaderRegex = Regex("""<h2>(.*?)</h2>""", RegexOption.DOT_MATCHES_ALL)
+
+    private fun headerBadges(html: String): Pair<Boolean, Boolean> {
+        val header = profileHeaderRegex.first(html).orEmpty()
+        return header.contains("img/verified.png") to header.contains("img/dev.png")
+    }
 
     suspend fun profileEdit(): Result<ProfileEdit> = runCatching {
         val loaded = parseProfileEdit(ApiClient.dashboardHtml("profile.php"))
@@ -273,6 +351,11 @@ object Repository {
         val response = ApiClient.ajax("get_profile", mapOf("id" to id))
         val p = response.optJSONObject("profile")
             ?: throw ApiClient.ApiException("The server did not return that profile")
+        val badges = runCatching { ApiClient.dashboardHtml("profile.php?id=${Uri.encode(id)}") }
+            .getOrNull()?.let(::headerBadges)
+        badges?.let { found ->
+            synchronized(badgeCache) { badgeCache[p.optInt("id", id.toIntOrNull() ?: 0)] = found }
+        }
         val loaded = UserProfile(
             user = apiUser(
                 id = p.optInt("id", id.toIntOrNull() ?: 0),
@@ -282,6 +365,8 @@ object Repository {
                 status = p.optString("status", ""),
                 friends = p.optInt("friends_count", 0),
                 posts = p.optInt("posts_count", 0),
+                verified = badges?.first ?: false,
+                isDeveloper = badges?.second ?: false,
             ),
             username = p.optString("username", ""),
             registered = p.optString("registered", ""),
@@ -571,6 +656,8 @@ object Repository {
         online: Boolean = false,
         friends: Int = 0,
         posts: Int = 0,
+        verified: Boolean = false,
+        isDeveloper: Boolean = false,
     ): User {
         val name = "$first $last".trim().ifBlank { "Unknown user" }
         val from: Long
@@ -594,6 +681,8 @@ object Repository {
             postsCount = posts,
             mutual = 0,
             avatarUrl = avatar?.takeIf { it.isNotBlank() && it != "null" }?.let(ApiClient::avatarUrl),
+            verified = verified,
+            isDeveloper = isDeveloper,
         )
     }
 
@@ -621,8 +710,14 @@ object Repository {
         return resolved
     }
 
+    private suspend fun commentBadges(userId: Int): Pair<Boolean, Boolean> {
+        cachedUserProfile(userId.toString())?.user?.let { return it.verified to it.isDeveloper }
+        return badgesForUser(userId)
+    }
+
     private suspend fun JSONArray?.comments(): List<PostComment> = objects().map { c ->
         val authorId = c.optInt("user_id")
+        val badges = commentBadges(authorId)
         PostComment(
             id = c.optInt("id").toString(),
             author = apiUser(
@@ -630,6 +725,8 @@ object Repository {
                 first = c.optString("first_name", ""),
                 last = c.optString("last_name", ""),
                 avatar = commentAvatar(authorId),
+                verified = badges.first,
+                isDeveloper = badges.second,
             ),
             text = c.optString("message", ""),
             time = prettyTime(c.optString("created_at", "")),

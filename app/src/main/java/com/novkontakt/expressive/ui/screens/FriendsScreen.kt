@@ -42,6 +42,7 @@ import com.novkontakt.expressive.data.FriendTab
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
+import com.novkontakt.expressive.ui.components.NameWithBadges
 
 @Composable
 fun FriendsScreen(
@@ -146,11 +147,9 @@ private fun FriendRow(
             )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    user.name,
+                NameWithBadges(
+                    user = user,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable { onOpenProfile(user) },
                 )
                 Text(
@@ -189,11 +188,9 @@ private fun RequestRow(
         )
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                request.user.name,
+            NameWithBadges(
+                user = request.user,
                 style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { onOpenProfile(request.user) },
             )
             Text(

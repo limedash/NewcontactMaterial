@@ -12,6 +12,8 @@ data class User(
     val postsCount: Int = 0,
     val mutual: Int = 0,
     val avatarUrl: String? = null,
+    val verified: Boolean = false,
+    val isDeveloper: Boolean = false,
 )
 
 data class PostComment(

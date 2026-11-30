@@ -33,6 +33,7 @@ import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
 import com.novkontakt.expressive.ui.components.HeaderGreeting
+import com.novkontakt.expressive.ui.components.NameWithBadges
 import com.novkontakt.expressive.ui.components.PostMedia
 
 @Composable
@@ -98,11 +99,11 @@ fun PostCard(
                 Avatar(post.author, size = 44.dp, onClick = { onOpenUser(post.author) })
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        post.author.name,
+                    NameWithBadges(
+                        name = post.author.name,
+                        verified = post.author.verified,
+                        isDeveloper = post.author.isDeveloper,
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable { onOpenUser(post.author) },
                     )
                     Text(

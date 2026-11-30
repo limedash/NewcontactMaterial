@@ -53,6 +53,7 @@ import com.novkontakt.expressive.data.PostComment
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
+import com.novkontakt.expressive.ui.components.NameWithBadges
 import com.novkontakt.expressive.ui.components.PostMedia
 
 @Composable
@@ -111,8 +112,10 @@ fun PostDetailSheet(
                 Avatar(post.author, size = 44.dp, onClick = { onOpenUser(post.author) })
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        post.author.name,
+                    NameWithBadges(
+                        name = post.author.name,
+                        verified = post.author.verified,
+                        isDeveloper = post.author.isDeveloper,
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.clickable { onOpenUser(post.author) },
                     )
@@ -183,8 +186,8 @@ private fun CommentRow(comment: PostComment, onOpenUser: (User) -> Unit) {
         Avatar(comment.author, size = 36.dp, onClick = { onOpenUser(comment.author) })
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                comment.author.name,
+            NameWithBadges(
+                user = comment.author,
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.clickable { onOpenUser(comment.author) },
             )
@@ -250,8 +253,8 @@ fun SearchScreen(
                             Avatar(user, size = 52.dp, onClick = { onOpenProfile(user) })
                             Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    user.name,
+                                NameWithBadges(
+                                    user = user,
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.clickable { onOpenProfile(user) },
                                 )

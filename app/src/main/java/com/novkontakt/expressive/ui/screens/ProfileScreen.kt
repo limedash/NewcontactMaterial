@@ -46,6 +46,7 @@ import com.novkontakt.expressive.data.Post
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
+import com.novkontakt.expressive.ui.components.NameWithBadges
 import com.novkontakt.expressive.ui.components.PostMedia
 import com.novkontakt.expressive.ui.components.StatPill
 
@@ -113,11 +114,11 @@ fun ProfileScreen(
             Box(modifier = Modifier.offset(y = (-44).dp)) {
                 Avatar(user, size = 104.dp, onClick = onEditProfile)
             }
-            Text(
-                user.name,
+            NameWithBadges(
+                name = user.name,
+                verified = user.verified,
+                isDeveloper = user.isDeveloper,
                 style = MaterialTheme.typography.headlineMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 status.ifBlank { "No status set" },

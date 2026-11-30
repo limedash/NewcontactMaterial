@@ -217,6 +217,7 @@ fun NovKontaktApp() {
     }
 
     suspend fun loadRemoteData(initialProfile: User? = null) {
+        Repository.refreshDashboardBadges()
         var failed = false
         var loadedProfile = initialProfile
         var loadedStatus = initialProfile?.status.orEmpty()

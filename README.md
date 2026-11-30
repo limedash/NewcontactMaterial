@@ -55,6 +55,9 @@ screens are also preserved.
 Names and avatars in the feed, comments, chats, friends, search results and video
 authors open a server-backed profile loaded from `get_profile&id=<id>`. The posts
 payload omits comment avatars, so those are resolved from the same endpoint.
+Verified and developer markers beside names use the server's `verified` and
+`is_dev` fields on posts, and the real `img/verified.png` / `img/dev.png` markers
+in the dashboard, friends, messages and profile HTML for every other surface.
 
 Friend requests are sent through `add_friend`; incoming requests are listed and
 accepted/rejected through `router.php`. Profile name, status, favorite music and

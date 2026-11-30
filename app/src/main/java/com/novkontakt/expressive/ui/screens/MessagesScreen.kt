@@ -35,6 +35,7 @@ import com.novkontakt.expressive.data.Chat
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
+import com.novkontakt.expressive.ui.components.NameWithBadges
 
 @Composable
 fun MessagesScreen(
@@ -111,14 +112,12 @@ private fun ChatRow(chat: Chat, onClick: () -> Unit, onOpenProfile: (User) -> Un
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        chat.user.name,
+                    NameWithBadges(
+                        user = chat.user,
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier
                             .weight(1f)
                             .clickable { onOpenProfile(chat.user) },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         chat.time,

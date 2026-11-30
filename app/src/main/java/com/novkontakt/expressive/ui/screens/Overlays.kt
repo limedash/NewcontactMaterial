@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Comment
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
@@ -96,6 +97,7 @@ fun PostDetailSheet(
     post: Post,
     onDismiss: () -> Unit,
     onAddComment: (String) -> Unit,
+    onOpenUser: (User) -> Unit,
 ) {
     var comment by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
@@ -106,10 +108,14 @@ fun PostDetailSheet(
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(post.author, size = 44.dp)
+                Avatar(post.author, size = 44.dp, onClick = { onOpenUser(post.author) })
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(post.author.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        post.author.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.clickable { onOpenUser(post.author) },
+                    )
                     Text(post.time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -137,7 +143,7 @@ fun PostDetailSheet(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(post.commentList, key = { it.id }) { item ->
-                        CommentRow(item)
+                        CommentRow(item, onOpenUser)
                     }
                 }
             }
@@ -172,12 +178,16 @@ fun PostDetailSheet(
 }
 
 @Composable
-private fun CommentRow(comment: PostComment) {
+private fun CommentRow(comment: PostComment, onOpenUser: (User) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth()) {
-        Avatar(comment.author, size = 36.dp)
+        Avatar(comment.author, size = 36.dp, onClick = { onOpenUser(comment.author) })
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(comment.author.name, style = MaterialTheme.typography.titleSmall)
+            Text(
+                comment.author.name,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.clickable { onOpenUser(comment.author) },
+            )
             Text(comment.text, style = MaterialTheme.typography.bodyMedium)
             Text(
                 comment.time,
@@ -195,7 +205,8 @@ fun SearchScreen(
     friendIds: Set<String>,
     onQueryChange: (String) -> Unit,
     onBack: () -> Unit,
-    onOpenUser: (User) -> Unit,
+    onOpenProfile: (User) -> Unit,
+    onMessage: (User) -> Unit,
     onAddFriend: (User) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -230,24 +241,36 @@ fun SearchScreen(
                 items(results, key = { it.id }) { user ->
                     Surface(
                         color = Color.Transparent,
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenUser(user) },
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenProfile(user) },
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Avatar(user, size = 52.dp)
+                            Avatar(user, size = 52.dp, onClick = { onOpenProfile(user) })
                             Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(user.name, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    user.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.clickable { onOpenProfile(user) },
+                                )
                                 Text(user.city, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (user.id in friendIds) {
-                                Text(
-                                    "Friend",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
+                                FilledTonalButton(
+                                    onClick = { onMessage(user) },
+                                    modifier = Modifier.height(38.dp),
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Email,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Message", style = MaterialTheme.typography.labelLarge)
+                                }
                             } else {
                                 FilledTonalButton(
                                     onClick = { onAddFriend(user) },

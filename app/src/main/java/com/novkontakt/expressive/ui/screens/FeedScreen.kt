@@ -40,6 +40,7 @@ fun FeedScreen(
     posts: List<Post>,
     user: User,
     onOpenPost: (Post) -> Unit,
+    onOpenUser: (User) -> Unit,
     onSearch: () -> Unit,
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
@@ -69,6 +70,7 @@ fun FeedScreen(
                 PostCard(
                     post = post,
                     onComment = { onOpenPost(post) },
+                    onOpenUser = onOpenUser,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -81,6 +83,7 @@ fun FeedScreen(
 fun PostCard(
     post: Post,
     onComment: () -> Unit,
+    onOpenUser: (User) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
@@ -92,7 +95,7 @@ fun PostCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(post.author, size = 44.dp)
+                Avatar(post.author, size = 44.dp, onClick = { onOpenUser(post.author) })
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -100,6 +103,7 @@ fun PostCard(
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable { onOpenUser(post.author) },
                     )
                     Text(
                         post.time,

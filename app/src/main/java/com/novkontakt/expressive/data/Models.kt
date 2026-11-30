@@ -57,6 +57,13 @@ data class ProfileEdit(
     val favoriteMusic: String,
 )
 
+data class UserProfile(
+    val user: User,
+    val username: String,
+    val registered: String,
+    val lastSeen: String,
+)
+
 data class Video(
     val id: String,
     val title: String,

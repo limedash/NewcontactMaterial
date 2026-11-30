@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.novkontakt.expressive.data.Chat
+import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
 
@@ -39,6 +40,7 @@ import com.novkontakt.expressive.ui.components.EmptyState
 fun MessagesScreen(
     chats: List<Chat>,
     onOpenChat: (Chat) -> Unit,
+    onOpenProfile: (User) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -77,7 +79,11 @@ fun MessagesScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
             ) {
                 items(filtered, key = { it.id }) { chat ->
-                    ChatRow(chat = chat, onClick = { onOpenChat(chat) })
+                    ChatRow(
+                        chat = chat,
+                        onClick = { onOpenChat(chat) },
+                        onOpenProfile = onOpenProfile,
+                    )
                 }
             }
         }
@@ -85,7 +91,7 @@ fun MessagesScreen(
 }
 
 @Composable
-private fun ChatRow(chat: Chat, onClick: () -> Unit) {
+private fun ChatRow(chat: Chat, onClick: () -> Unit, onOpenProfile: (User) -> Unit) {
     Surface(
         color = androidx.compose.ui.graphics.Color.Transparent,
         modifier = Modifier
@@ -96,14 +102,21 @@ private fun ChatRow(chat: Chat, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(chat.user, size = 56.dp, showOnline = true)
+            Avatar(
+                chat.user,
+                size = 56.dp,
+                showOnline = true,
+                onClick = { onOpenProfile(chat.user) },
+            )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         chat.user.name,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onOpenProfile(chat.user) },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

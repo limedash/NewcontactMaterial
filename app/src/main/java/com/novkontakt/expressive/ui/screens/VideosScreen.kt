@@ -55,6 +55,7 @@ fun VideosScreen(
     sort: VideoSort,
     onSort: (VideoSort) -> Unit,
     onOpenVideo: (Video) -> Unit,
+    onOpenAuthor: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -94,7 +95,11 @@ fun VideosScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(videos, key = { it.id }) { video ->
-                    VideoCard(video = video, onClick = { onOpenVideo(video) })
+                    VideoCard(
+                        video = video,
+                        onClick = { onOpenVideo(video) },
+                        onOpenAuthor = onOpenAuthor,
+                    )
                 }
             }
         }
@@ -102,7 +107,11 @@ fun VideosScreen(
 }
 
 @Composable
-private fun VideoCard(video: Video, onClick: () -> Unit) {
+private fun VideoCard(
+    video: Video,
+    onClick: () -> Unit,
+    onOpenAuthor: (String, String) -> Unit,
+) {
     Card(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
@@ -154,6 +163,11 @@ private fun VideoCard(video: Video, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (video.authorId.isNotBlank()) {
+                    Modifier.clickable { onOpenAuthor(video.authorId, video.author) }
+                } else {
+                    Modifier
+                },
             )
         }
     }
@@ -164,6 +178,7 @@ fun VideoPlayerScreen(
     video: Video,
     onBack: () -> Unit,
     onLike: (Video) -> Unit,
+    onOpenAuthor: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
@@ -237,12 +252,26 @@ fun VideoPlayerScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${video.author} · ${video.views} views",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = androidx.compose.ui.graphics.Color.White,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f),
-                )
+                ) {
+                    Text(
+                        video.author,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.ui.graphics.Color.White,
+                        modifier = if (video.authorId.isNotBlank()) {
+                            Modifier.clickable { onOpenAuthor(video.authorId, video.author) }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    Text(
+                        " · ${video.views} views",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f),
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier

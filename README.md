@@ -54,6 +54,9 @@ chats, messages, videos and search results do not reload when the Activity is
 recreated. Navigation state, selected tab, search text and open post/chat/video
 screens are also preserved.
 
+Names and avatars in the feed, comments, chats, friends, search results and video
+authors open a server-backed profile loaded from `get_profile&id=<id>`.
+
 Friend requests are sent through `add_friend`; incoming requests are listed and
 accepted/rejected through `router.php`. Profile name, status and favorite music
 are saved through the real `dashboard/profile.php` forms. The backend has no

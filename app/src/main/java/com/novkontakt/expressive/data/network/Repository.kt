@@ -9,6 +9,7 @@ import com.novkontakt.expressive.data.Post
 import com.novkontakt.expressive.data.PostComment
 import com.novkontakt.expressive.data.ProfileEdit
 import com.novkontakt.expressive.data.User
+import com.novkontakt.expressive.data.UserProfile
 import com.novkontakt.expressive.data.Video
 import com.novkontakt.expressive.data.VideoSort
 import org.json.JSONArray
@@ -40,6 +41,7 @@ object Repository {
 
     @Volatile
     private var profileEditCache: ProfileEdit? = null
+    private val userProfileCache = mutableMapOf<String, UserProfile>()
 
     /** Last complete response set, kept only in process memory for rotation. */
     fun cached(): Snapshot? = snapshot
@@ -86,6 +88,14 @@ object Repository {
         profileEditCache = edit
     }
 
+    fun cachedUserProfile(id: String): UserProfile? = synchronized(userProfileCache) {
+        userProfileCache[id]
+    }
+
+    fun cacheUserProfile(profile: UserProfile) {
+        synchronized(userProfileCache) { userProfileCache[profile.user.id] = profile }
+    }
+
     fun clearCache() {
         snapshot = null
         profileEditCache = null
@@ -93,6 +103,7 @@ object Repository {
         synchronized(searchCache) { searchCache.clear() }
         synchronized(videoListCache) { videoListCache.clear() }
         synchronized(videoDetailCache) { videoDetailCache.clear() }
+        synchronized(userProfileCache) { userProfileCache.clear() }
     }
 
     suspend fun profile(): Result<User> = runCatching {
@@ -245,6 +256,28 @@ object Repository {
     suspend fun profileEdit(): Result<ProfileEdit> = runCatching {
         val loaded = parseProfileEdit(ApiClient.dashboardHtml("profile.php"))
         cacheProfileEdit(loaded)
+        loaded
+    }
+
+    suspend fun userProfile(id: String): Result<UserProfile> = runCatching {
+        val response = ApiClient.ajax("get_profile", mapOf("id" to id))
+        val p = response.optJSONObject("profile")
+            ?: throw ApiClient.ApiException("The server did not return that profile")
+        val loaded = UserProfile(
+            user = apiUser(
+                id = p.optInt("id", id.toIntOrNull() ?: 0),
+                first = p.optString("first_name", ""),
+                last = p.optString("last_name", ""),
+                avatar = p.optString("avatar", ""),
+                status = p.optString("status", ""),
+                friends = p.optInt("friends_count", 0),
+                posts = p.optInt("posts_count", 0),
+            ),
+            username = p.optString("username", ""),
+            registered = p.optString("registered", ""),
+            lastSeen = p.optString("last_seen", ""),
+        )
+        cacheUserProfile(loaded)
         loaded
     }
 

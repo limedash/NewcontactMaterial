@@ -48,6 +48,7 @@ fun FriendsScreen(
     friends: List<User>,
     requests: List<FriendRequest>,
     onMessage: (User) -> Unit,
+    onOpenProfile: (User) -> Unit,
     onAccept: (FriendRequest) -> Unit,
     onDecline: (FriendRequest) -> Unit,
     modifier: Modifier = Modifier,
@@ -96,7 +97,7 @@ fun FriendsScreen(
                 } else {
                     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
                         items(requests, key = { it.user.id }) { request ->
-                            RequestRow(request, onAccept, onDecline)
+                            RequestRow(request, onAccept, onDecline, onOpenProfile)
                         }
                     }
                 }
@@ -111,7 +112,9 @@ fun FriendsScreen(
                     )
                 } else {
                     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
-                        items(visible, key = { it.id }) { user -> FriendRow(user, onMessage) }
+                        items(visible, key = { it.id }) { user ->
+                            FriendRow(user, onMessage, onOpenProfile)
+                        }
                     }
                 }
             }
@@ -120,7 +123,11 @@ fun FriendsScreen(
 }
 
 @Composable
-private fun FriendRow(user: User, onMessage: (User) -> Unit) {
+private fun FriendRow(
+    user: User,
+    onMessage: (User) -> Unit,
+    onOpenProfile: (User) -> Unit,
+) {
     Surface(
         color = Color.Transparent,
         modifier = Modifier
@@ -131,10 +138,21 @@ private fun FriendRow(user: User, onMessage: (User) -> Unit) {
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(user, size = 54.dp, showOnline = true)
+            Avatar(
+                user,
+                size = 54.dp,
+                showOnline = true,
+                onClick = { onOpenProfile(user) },
+            )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(user.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    user.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable { onOpenProfile(user) },
+                )
                 Text(
                     user.city.ifBlank { "NovKontakt user" },
                     style = MaterialTheme.typography.bodySmall,
@@ -157,15 +175,27 @@ private fun RequestRow(
     request: FriendRequest,
     onAccept: (FriendRequest) -> Unit,
     onDecline: (FriendRequest) -> Unit,
+    onOpenProfile: (User) -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(request.user, size = 54.dp, showOnline = true)
+        Avatar(
+            request.user,
+            size = 54.dp,
+            showOnline = true,
+            onClick = { onOpenProfile(request.user) },
+        )
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(request.user.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                request.user.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable { onOpenProfile(request.user) },
+            )
             Text(
                 "${request.mutual} mutual friends",
                 style = MaterialTheme.typography.bodySmall,

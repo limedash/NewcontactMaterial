@@ -51,6 +51,7 @@ import com.novkontakt.expressive.data.Post
 import com.novkontakt.expressive.data.ProfileEdit
 import com.novkontakt.expressive.data.ThemeMode
 import com.novkontakt.expressive.data.User
+import com.novkontakt.expressive.data.UserProfile
 import com.novkontakt.expressive.data.Video
 import com.novkontakt.expressive.data.VideoSort
 import com.novkontakt.expressive.data.network.ApiClient
@@ -66,6 +67,7 @@ import com.novkontakt.expressive.ui.screens.PostDetailSheet
 import com.novkontakt.expressive.ui.screens.ProfileScreen
 import com.novkontakt.expressive.ui.screens.SearchScreen
 import com.novkontakt.expressive.ui.screens.SettingsScreen
+import com.novkontakt.expressive.ui.screens.UserProfileScreen
 import com.novkontakt.expressive.ui.screens.VideoPlayerScreen
 import com.novkontakt.expressive.ui.screens.VideosScreen
 import com.novkontakt.expressive.ui.screens.WelcomeScreen
@@ -109,6 +111,10 @@ fun NovKontaktApp() {
     var openChatUserName by rememberSaveable { mutableStateOf<String?>(null) }
     var overlayKey by rememberSaveable { mutableStateOf<String?>(null) }
     var openVideoKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var openProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openProfileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var openProfileAvatar by rememberSaveable { mutableStateOf<String?>(null) }
+    var openProfile by remember { mutableStateOf<UserProfile?>(openProfileId?.let(Repository::cachedUserProfile)) }
     var videoSort by rememberSaveable {
         mutableStateOf(if (signedIn) cached?.videoSort ?: VideoSort.Popular else VideoSort.Popular)
     }
@@ -272,6 +278,70 @@ fun NovKontaktApp() {
         videoDetail = null
     }
 
+    fun closeUserProfile() {
+        openProfileId = null
+        openProfileName = null
+        openProfileAvatar = null
+        openProfile = null
+    }
+
+    fun savedProfileUser(): User? {
+        val id = openProfileId ?: return null
+        return User(
+            id = id,
+            name = openProfileName?.takeIf { it.isNotBlank() } ?: "User",
+            city = "",
+            status = "",
+            avatarFrom = 0xFF5B7CF5,
+            avatarTo = 0xFFF59B5A,
+            avatarUrl = openProfileAvatar,
+        )
+    }
+
+    fun openUserProfile(user: User) {
+        if (user.id == ApiClient.currentUserId.toString()) {
+            overlayKey = null
+            closeVideo()
+            closeChat()
+            closeUserProfile()
+            showSearch = false
+            showSettings = false
+            showEditProfile = false
+            showPhotos = false
+            selectedTab = 4
+            return
+        }
+        overlayKey = null
+        closeVideo()
+        closeChat()
+        showSearch = false
+        showSettings = false
+        showEditProfile = false
+        showPhotos = false
+        openProfileId = user.id
+        openProfileName = user.name
+        openProfileAvatar = user.avatarUrl
+        openProfile = Repository.cachedUserProfile(user.id)
+        scope.launch {
+            Repository.userProfile(user.id)
+                .onSuccess { openProfile = it }
+                .onFailure { snackbarHostState.showSnackbar("Could not load this profile") }
+        }
+    }
+
+    fun openUserProfile(id: String, name: String) {
+        openUserProfile(
+            User(
+                id = id,
+                name = name.ifBlank { "User" },
+                city = "",
+                status = "",
+                avatarFrom = 0xFF5B7CF5,
+                avatarTo = 0xFFF59B5A,
+            ),
+        )
+    }
+
     fun openVideoPlayer(video: Video) {
         openVideoKey = video.id
         videoDetail = Repository.cachedVideo(video.id) ?: video
@@ -385,6 +455,7 @@ fun NovKontaktApp() {
     }
 
     fun openUserChat(user: User) {
+        closeUserProfile()
         openConversation(Chat(user.id, user, "Start a conversation", "Now"))
     }
 
@@ -523,12 +594,13 @@ fun NovKontaktApp() {
             color = MaterialTheme.colorScheme.background,
         ) {
             BackHandler(
-                enabled = overlay != null || showEditProfile || openVideo != null ||
-                    openChat != null || showSettings || showSearch || showPhotos,
+                enabled = overlay != null || showEditProfile || openProfileId != null ||
+                    openVideo != null || openChat != null || showSettings || showSearch || showPhotos,
             ) {
                 when {
                     overlay != null -> overlayKey = null
                     showEditProfile -> showEditProfile = false
+                    openProfileId != null -> closeUserProfile()
                     openVideo != null -> closeVideo()
                     openChat != null -> closeChat()
                     showSettings -> showSettings = false
@@ -580,6 +652,7 @@ fun NovKontaktApp() {
                             conversations.clear()
                             closeChat()
                             closeVideo()
+                            closeUserProfile()
                             overlayKey = null
                             showEditProfile = false
                             profileEdit = null
@@ -597,13 +670,41 @@ fun NovKontaktApp() {
                         onSaveMusic = { value -> saveFavoriteMusic(value) },
                     )
 
+                    openProfileId != null -> UserProfileScreen(
+                        profile = openProfile,
+                        fallback = savedProfileUser(),
+                        isFriend = friendList.any { it.id == openProfileId },
+                        onBack = { closeUserProfile() },
+                        onMessage = { user -> openUserChat(user) },
+                        onAddFriend = { user ->
+                            scope.launch {
+                                val uid = user.id.toIntOrNull()
+                                val result: Result<Boolean> = if (uid == null) {
+                                    Result.failure(IllegalStateException("Invalid user"))
+                                } else {
+                                    Repository.addFriend(uid)
+                                }
+                                if (result.isSuccess) {
+                                    closeUserProfile()
+                                    loadRemoteData()
+                                    snackbarHostState.showSnackbar("Friend request sent to ${user.name}")
+                                } else {
+                                    snackbarHostState.showSnackbar(
+                                        result.exceptionOrNull()?.message ?: "Could not send friend request",
+                                    )
+                                }
+                            }
+                        },
+                    )
+
                     showSearch -> SearchScreen(
                         query = searchQuery,
                         results = searchResults,
                         friendIds = friendList.map { it.id }.toSet(),
                         onQueryChange = { searchQuery = it },
                         onBack = { showSearch = false },
-                        onOpenUser = { user ->
+                        onOpenProfile = { user -> openUserProfile(user) },
+                        onMessage = { user ->
                             showSearch = false
                             openUserChat(user)
                         },
@@ -633,6 +734,7 @@ fun NovKontaktApp() {
                         video = openVideo,
                         onBack = { closeVideo() },
                         onLike = { video -> toggleVideoLike(video) },
+                        onOpenAuthor = { id, name -> openUserProfile(id, name) },
                     )
 
                     openChat != null -> {
@@ -642,6 +744,7 @@ fun NovKontaktApp() {
                             chat = chat,
                             messages = messages,
                             onBack = { closeChat() },
+                            onOpenProfile = { user -> openUserProfile(user) },
                             onSend = { text ->
                                 val previous = conversations[chat.id].orEmpty()
                                 val pending = ChatMessage(
@@ -674,6 +777,8 @@ fun NovKontaktApp() {
                             counters = counters,
                             onOpenPost = { overlayKey = it.id },
                             onNewPost = { overlayKey = "new_post" },
+                            onOpenProfile = { user -> openUserProfile(user) },
+                            onOpenAuthor = { id, name -> openUserProfile(id, name) },
                             onSearch = { showSearch = true },
                             onMessages = { selectedTab = 1 },
                             onFriends = { selectedTab = 2 },
@@ -756,6 +861,7 @@ fun NovKontaktApp() {
                     is Overlay.PostDetail -> PostDetailSheet(
                         post = current.post,
                         onDismiss = { overlayKey = null },
+                        onOpenUser = { user -> openUserProfile(user) },
                         onAddComment = { text ->
                             scope.launch {
                                 val pid = current.post.id.toIntOrNull()
@@ -801,6 +907,8 @@ private fun MainShell(
     counters: Repository.Counters,
     onOpenPost: (Post) -> Unit,
     onNewPost: () -> Unit,
+    onOpenProfile: (User) -> Unit,
+    onOpenAuthor: (String, String) -> Unit,
     onSearch: () -> Unit,
     onMessages: () -> Unit,
     onFriends: () -> Unit,
@@ -877,6 +985,7 @@ private fun MainShell(
                 posts = posts,
                 user = user,
                 onOpenPost = onOpenPost,
+                onOpenUser = onOpenProfile,
                 onSearch = onSearch,
                 onProfile = { onTab(4) },
                 modifier = Modifier.padding(padding),
@@ -885,6 +994,7 @@ private fun MainShell(
             1 -> MessagesScreen(
                 chats = chats,
                 onOpenChat = onOpenChat,
+                onOpenProfile = onOpenProfile,
                 onSearch = onSearch,
                 modifier = Modifier.padding(padding),
             )
@@ -893,6 +1003,7 @@ private fun MainShell(
                 friends = friendList,
                 requests = requests,
                 onMessage = onMessage,
+                onOpenProfile = onOpenProfile,
                 onAccept = onAccept,
                 onDecline = onDecline,
                 modifier = Modifier.padding(padding),
@@ -903,6 +1014,7 @@ private fun MainShell(
                 sort = videoSort,
                 onSort = onVideoSort,
                 onOpenVideo = onOpenVideo,
+                onOpenAuthor = onOpenAuthor,
                 modifier = Modifier.padding(padding),
             )
 

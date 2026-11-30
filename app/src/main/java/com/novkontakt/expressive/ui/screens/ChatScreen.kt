@@ -2,6 +2,7 @@ package com.novkontakt.expressive.ui.screens
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.novkontakt.expressive.data.Chat
 import com.novkontakt.expressive.data.ChatMessage
+import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
 
@@ -54,6 +56,7 @@ fun ChatScreen(
     messages: List<ChatMessage>,
     onBack: () -> Unit,
     onSend: (String) -> Unit,
+    onOpenProfile: (User) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
@@ -85,10 +88,19 @@ fun ChatScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
             }
-            Avatar(chat.user, size = 40.dp, showOnline = true)
+            Avatar(
+                chat.user,
+                size = 40.dp,
+                showOnline = true,
+                onClick = { onOpenProfile(chat.user) },
+            )
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(chat.user.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    chat.user.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.clickable { onOpenProfile(chat.user) },
+                )
                 Text(
                     chat.time,
                     style = MaterialTheme.typography.labelSmall,

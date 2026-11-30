@@ -221,7 +221,10 @@ object Repository {
             val avatar = p.optString("avatar", "")
             val image = p.optString("image", "")
             val audio = p.optString("audio", "")
-            val videoId = p.optString("video_id", "").takeIf { it.isNotBlank() && it != "0" }
+            val videoId = p.optString("video_id", "")
+                .toIntOrNull()
+                ?.takeIf { it > 0 }
+                ?.toString()
             val videoInfo = videoId?.let { synchronized(postVideoCache) { postVideoCache[it] } }
             Post(
                 id = id.toString(),

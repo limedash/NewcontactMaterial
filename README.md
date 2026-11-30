@@ -73,7 +73,8 @@ verified against `get_profile` before the UI changes. The post composer submits
 `post.php` as multipart form data, so a post can carry a photo, audio and a
 video at the same time. Video attachments use a generated random file name; the
 server automatically creates a Videos entry with that name and links it from
-the post through `video_id`. The saved post is re-read from `get_posts` before
+the post through `video_id`. Only posts with a valid positive `video_id` show a
+video preview; posts without one show no video control. The saved post is re-read from `get_posts` before
 the feed changes. The backend has no
 endpoint for a photo library, so the Photos tab is not shown. Post/comment
 likes and removing friends are also unavailable. Music has no player endpoint,

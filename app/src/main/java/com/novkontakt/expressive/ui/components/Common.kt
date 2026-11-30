@@ -192,8 +192,8 @@ fun PostAttachments(
         if (!post.audioUrl.isNullOrBlank()) {
             AudioAttachment(post.audioUrl)
         }
-        val videoId = post.videoId
-        if (!videoId.isNullOrBlank()) {
+        val videoId = post.videoId?.takeIf { it.toIntOrNull()?.let { id -> id > 0 } == true }
+        if (videoId != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -237,7 +237,7 @@ fun PostAttachments(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "Watch video",
+                        "Video attachment",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

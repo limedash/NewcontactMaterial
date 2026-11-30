@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.novkontakt.expressive.BuildConfig
 import com.novkontakt.expressive.data.ThemeMode
 
 @Composable
@@ -162,7 +163,7 @@ fun SettingsScreen(
                 Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "NovKontakt 1.0 · Compose rewrite",
+                    "NovKontakt ${BuildConfig.VERSION_NAME} · Compose rewrite",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

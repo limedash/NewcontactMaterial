@@ -64,15 +64,16 @@ accepted/rejected through `router.php`. Profile name, status, favorite music and
 the profile photo are saved through the real `dashboard/profile.php` forms. The
 photo is posted as a multipart `avatar` file with `update_avatar=1`, then
 verified against `get_profile` before the UI changes. The backend has no
-endpoints for photos, post/comment likes, or removing friends, so those surfaces
-are labeled as unavailable. Music has no player endpoint, so there is no music
-screen; favorite music is editable only as profile text. No placeholder content
-is shown.
+endpoint for a photo library, so the Photos tab is not shown. Post/comment
+likes and removing friends are also unavailable. Music has no player endpoint,
+so there is no music screen; favorite music is editable only as profile text.
+No placeholder content is shown.
 
 The APK's `versionName` and `versionCode` are derived from the single
 `appVersion` value in `app/build.gradle.kts`. GitHub release tag `vX.Y.Z` must
 use the same `X.Y.Z`; the built APK is verified with `apkanalyzer` before it is
-uploaded.
+uploaded. The Settings screen also reads `BuildConfig.VERSION_NAME`, so the
+displayed version always matches the installed APK.
 
 ## What was rewritten
 
@@ -87,7 +88,7 @@ uploaded.
 | `ProfileActivity`, wall | Real profile counts, editable name/status/favorite music and server-backed wall preview |
 | Menus / settings XML | Settings screen with theme mode, dynamic color toggle |
 | `NewPostActivity`, comments | Composer and detail sheet wired to the backend |
-| Search / photo viewer | Server-backed people search; photos show an explicit unavailable state |
+| Search / photo viewer | Server-backed people search; unsupported photo library removed |
 
 ## Material 3 Expressive details
 

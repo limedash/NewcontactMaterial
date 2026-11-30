@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Button
@@ -294,26 +293,5 @@ fun SearchScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun PhotoAlbumScreen(onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
-            Column {
-                Text("Photos", style = MaterialTheme.typography.headlineSmall)
-                Text("Not available on this server", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        EmptyState(
-            icon = Icons.Filled.PhotoLibrary,
-            title = "Photos unavailable",
-            body = "This backend does not expose a photo library.",
-        )
     }
 }

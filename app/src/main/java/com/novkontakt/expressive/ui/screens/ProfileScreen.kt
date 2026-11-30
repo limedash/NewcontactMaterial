@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Card
@@ -59,7 +58,6 @@ fun ProfileScreen(
     onMessages: () -> Unit,
     onFriends: () -> Unit,
     onVideos: () -> Unit,
-    onPhotos: () -> Unit,
     onEditProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -157,7 +155,6 @@ fun ProfileScreen(
             Spacer(Modifier.height(10.dp))
             ProfileLink(Icons.Filled.People, "Friends", "${user.friends} friends", onFriends)
             ProfileLink(Icons.Filled.Email, "Messages", "Open conversations", onMessages)
-            ProfileLink(Icons.Filled.PhotoLibrary, "Photos and albums", "Not available on this server", onPhotos)
             ProfileLink(Icons.Filled.VideoLibrary, "Videos", "Browse uploaded videos", onVideos)
             Spacer(Modifier.height(24.dp))
 

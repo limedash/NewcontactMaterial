@@ -64,7 +64,6 @@ import com.novkontakt.expressive.ui.screens.FeedScreen
 import com.novkontakt.expressive.ui.screens.FriendsScreen
 import com.novkontakt.expressive.ui.screens.MessagesScreen
 import com.novkontakt.expressive.ui.screens.NewPostSheet
-import com.novkontakt.expressive.ui.screens.PhotoAlbumScreen
 import com.novkontakt.expressive.ui.screens.PostDetailSheet
 import com.novkontakt.expressive.ui.screens.ProfileScreen
 import com.novkontakt.expressive.ui.screens.SearchScreen
@@ -125,7 +124,6 @@ fun NovKontaktApp() {
     var showEditProfile by rememberSaveable { mutableStateOf(false) }
     var avatarUploading by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
-    var showPhotos by rememberSaveable { mutableStateOf(false) }
     var themeName by rememberSaveable { mutableStateOf(ThemeMode.System.name) }
     var dynamicColor by rememberSaveable { mutableStateOf(true) }
 
@@ -311,7 +309,6 @@ fun NovKontaktApp() {
             showSearch = false
             showSettings = false
             showEditProfile = false
-            showPhotos = false
             selectedTab = 4
             return
         }
@@ -321,7 +318,6 @@ fun NovKontaktApp() {
         showSearch = false
         showSettings = false
         showEditProfile = false
-        showPhotos = false
         openProfileId = user.id
         openProfileName = user.name
         openProfileAvatar = user.avatarUrl
@@ -619,7 +615,7 @@ fun NovKontaktApp() {
         ) {
             BackHandler(
                 enabled = overlay != null || showEditProfile || openProfileId != null ||
-                    openVideo != null || openChat != null || showSettings || showSearch || showPhotos,
+                    openVideo != null || openChat != null || showSettings || showSearch,
             ) {
                 when {
                     overlay != null -> overlayKey = null
@@ -629,7 +625,6 @@ fun NovKontaktApp() {
                     openChat != null -> closeChat()
                     showSettings -> showSettings = false
                     showSearch -> showSearch = false
-                    showPhotos -> showPhotos = false
                 }
             }
 
@@ -755,8 +750,6 @@ fun NovKontaktApp() {
                         },
                     )
 
-                    showPhotos -> PhotoAlbumScreen(onBack = { showPhotos = false })
-
                     openVideo != null -> VideoPlayerScreen(
                         video = openVideo,
                         onBack = { closeVideo() },
@@ -814,7 +807,6 @@ fun NovKontaktApp() {
                             videoSort = videoSort,
                             onVideoSort = { videoSort = it },
                             onOpenVideo = { video -> openVideoPlayer(video) },
-                            onPhotos = { showPhotos = true },
                             onSettings = { showSettings = true },
                             onEditProfile = { openEditProfile() },
                             profileStatus = profileStatus,
@@ -944,7 +936,6 @@ private fun MainShell(
     videoSort: VideoSort,
     onVideoSort: (VideoSort) -> Unit,
     onOpenVideo: (Video) -> Unit,
-    onPhotos: () -> Unit,
     onSettings: () -> Unit,
     onEditProfile: () -> Unit,
     profileStatus: String,
@@ -1061,7 +1052,6 @@ private fun MainShell(
                 onMessages = onMessages,
                 onFriends = onFriends,
                 onVideos = onVideos,
-                onPhotos = onPhotos,
                 onEditProfile = onEditProfile,
                 modifier = Modifier.padding(padding),
             )

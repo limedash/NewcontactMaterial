@@ -31,6 +31,9 @@ against the live service:
 - `GET /api/counters.php`
 - `GET /dashboard/my_videos.php?sort=popular|date` and `/dashboard/video.php?id=<id>`
   (HTML pages; the video grid/detail is parsed from the server markup)
+- `POST /dashboard/upload_video.php` multipart `csrf_token`, `title`,
+  `description` and `video` fields (MP4/WebM/OGG); success redirects to the new
+  `video.php?id=<id>`
 - `POST /dashboard/profile.php` with the real `update_profile`, `update_music`
   and multipart `update_avatar` form fields
 - `POST /dashboard/video.php?id=<id>&v=2` with `like=1` toggles a video like;
@@ -59,7 +62,9 @@ Verified and developer markers beside names use the server's `verified` and
 `is_dev` fields on posts, and the real `img/verified.png` / `img/dev.png` markers
 in the dashboard, friends, messages and profile HTML for every other surface.
 
-Friend requests are sent through `add_friend`; incoming requests are listed and
+Videos are uploaded through the real CSRF-protected `upload_video.php` form; the
+returned `video.php` page is checked for the new video id and title before the
+grid is refreshed. Friend requests are sent through `add_friend`; incoming requests are listed and
 accepted/rejected through `router.php`. Profile name, status, favorite music and
 the profile photo are saved through the real `dashboard/profile.php` forms. The
 photo is posted as a multipart `avatar` file with `update_avatar=1`, then
@@ -84,7 +89,7 @@ displayed version always matches the installed APK.
 | `NewsfeedActivity`, news items | Server-backed feed with expressive post cards and real comments |
 | `DialogsActivity`, `ChatActivity` | Server-backed conversation list and chat with real sending |
 | `FriendsActivity`, friend requests | Friends tabs, search, accept/decline requests |
-| Videos section | Server-backed video grid, playback and real video likes |
+| Videos section | Server-backed video grid, real uploads, playback and real video likes |
 | `ProfileActivity`, wall | Real profile counts, editable name/status/favorite music and server-backed wall preview |
 | Menus / settings XML | Settings screen with theme mode, dynamic color toggle |
 | `NewPostActivity`, comments | Composer and detail sheet wired to the backend |

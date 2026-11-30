@@ -335,6 +335,15 @@ object Repository {
         RegexOption.DOT_MATCHES_ALL,
     )
     private val profileHeaderRegex = Regex("""<h2>(.*?)</h2>""", RegexOption.DOT_MATCHES_ALL)
+    private val uploadCsrfRegex = Regex("""name="csrf_token" value="([^"]+)"""")
+    private val uploadErrorRegex = Regex(
+        """<div[^>]*class="[^"]*announcement-error[^"]*"[^>]*>(.*?)</div>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
+    private val uploadedVideoIdRegex = Regex(
+        """<meta property="og:url" content="[^"]*video\.php\?id=(\d+)"""",
+    )
+    private val uploadedTitleRegex = Regex("""<meta property="og:title" content="([^"]*)"""")
 
     private fun headerBadges(html: String): Pair<Boolean, Boolean> {
         val header = profileHeaderRegex.first(html).orEmpty()
@@ -453,6 +462,54 @@ object Repository {
         )
     }
 
+    /** Uploads a real MP4/WebM/OGG through the dashboard's CSRF-protected form. */
+    suspend fun uploadVideo(
+        context: Context,
+        uri: Uri,
+        title: String,
+        description: String,
+    ): Result<Video> = runCatching {
+        val mime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+        val allowed = setOf("video/mp4", "video/webm", "video/ogg", "application/ogg")
+        if (mime !in allowed) {
+            throw ApiClient.ApiException("Choose an MP4, WebM or OGG video")
+        }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw ApiClient.ApiException("Could not read that video")
+        if (bytes.isEmpty()) throw ApiClient.ApiException("That video is empty")
+        if (bytes.size > 100 * 1024 * 1024) {
+            throw ApiClient.ApiException("Choose a video smaller than 100 MB")
+        }
+        if (title.isBlank()) throw ApiClient.ApiException("Enter a title for the video")
+
+        val form = ApiClient.dashboardHtml("upload_video.php")
+        val csrf = uploadCsrfRegex.first(form)
+            ?: throw ApiClient.ApiException("Could not get the upload token from the server")
+        val response = ApiClient.dashboardUpload(
+            path = "upload_video.php",
+            fields = mapOf(
+                "csrf_token" to csrf,
+                "title" to title.trim(),
+                "description" to description.trim(),
+            ),
+            filePart = "video",
+            fileName = videoFileName(displayName(context, uri), mime),
+            mimeType = mime,
+            bytes = bytes,
+        )
+        val error = uploadErrorRegex.first(response)?.let(::plainHtml).orEmpty()
+        if (error.isNotBlank()) throw ApiClient.ApiException(error)
+        val id = uploadedVideoIdRegex.first(response)
+            ?: throw ApiClient.ApiException("The server did not return the new video")
+        val savedTitle = uploadedTitleRegex.first(response)?.let(::plainHtml).orEmpty()
+        if (savedTitle.isNotBlank() && !sameText(savedTitle, title)) {
+            throw ApiClient.ApiException("The server did not save that title")
+        }
+        val loaded = video(id).getOrThrow()
+        synchronized(videoListCache) { videoListCache.clear() }
+        loaded
+    }
+
     private suspend fun currentAvatarFile(): String {
         val p = ApiClient.ajax("get_profile").optJSONObject("profile") ?: return ""
         return p.optString("avatar", "").takeIf { it != "null" }.orEmpty()
@@ -470,6 +527,20 @@ object Repository {
             val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
         }
+    }
+
+    private fun videoFileName(name: String?, mime: String): String {
+        val original = name?.substringAfterLast('/').orEmpty()
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(120)
+        val extension = original.substringAfterLast('.', "").lowercase()
+        if (extension in setOf("mp4", "webm", "ogg")) return original
+        val fallback = when (mime) {
+            "video/webm" -> "webm"
+            "video/ogg", "application/ogg" -> "ogg"
+            else -> "mp4"
+        }
+        return "video.$fallback"
     }
 
     private fun uploadFileName(name: String?, mime: String): String {

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
@@ -69,6 +70,7 @@ import com.novkontakt.expressive.ui.screens.ProfileScreen
 import com.novkontakt.expressive.ui.screens.SearchScreen
 import com.novkontakt.expressive.ui.screens.SettingsScreen
 import com.novkontakt.expressive.ui.screens.UserProfileScreen
+import com.novkontakt.expressive.ui.screens.UploadVideoScreen
 import com.novkontakt.expressive.ui.screens.VideoPlayerScreen
 import com.novkontakt.expressive.ui.screens.VideosScreen
 import com.novkontakt.expressive.ui.screens.WelcomeScreen
@@ -124,6 +126,8 @@ fun NovKontaktApp() {
     var showEditProfile by rememberSaveable { mutableStateOf(false) }
     var avatarUploading by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    var showUploadVideo by rememberSaveable { mutableStateOf(false) }
+    var uploadingVideo by rememberSaveable { mutableStateOf(false) }
     var themeName by rememberSaveable { mutableStateOf(ThemeMode.System.name) }
     var dynamicColor by rememberSaveable { mutableStateOf(true) }
 
@@ -309,6 +313,7 @@ fun NovKontaktApp() {
             showSearch = false
             showSettings = false
             showEditProfile = false
+            showUploadVideo = false
             selectedTab = 4
             return
         }
@@ -318,6 +323,7 @@ fun NovKontaktApp() {
         showSearch = false
         showSettings = false
         showEditProfile = false
+        showUploadVideo = false
         openProfileId = user.id
         openProfileName = user.name
         openProfileAvatar = user.avatarUrl
@@ -449,6 +455,28 @@ fun NovKontaktApp() {
                 }
             } finally {
                 avatarUploading = false
+            }
+        }
+    }
+
+    fun uploadVideo(uri: Uri, title: String, description: String) {
+        if (uploadingVideo) return
+        uploadingVideo = true
+        scope.launch {
+            try {
+                val result = Repository.uploadVideo(context, uri, title, description)
+                if (result.isSuccess) {
+                    showUploadVideo = false
+                    videoSort = VideoSort.New
+                    loadRemoteData()
+                    snackbarHostState.showSnackbar("Video uploaded")
+                } else {
+                    snackbarHostState.showSnackbar(
+                        result.exceptionOrNull()?.message ?: "Could not upload video",
+                    )
+                }
+            } finally {
+                uploadingVideo = false
             }
         }
     }
@@ -615,7 +643,7 @@ fun NovKontaktApp() {
         ) {
             BackHandler(
                 enabled = overlay != null || showEditProfile || openProfileId != null ||
-                    openVideo != null || openChat != null || showSettings || showSearch,
+                    openVideo != null || openChat != null || showSettings || showSearch || showUploadVideo,
             ) {
                 when {
                     overlay != null -> overlayKey = null
@@ -625,6 +653,7 @@ fun NovKontaktApp() {
                     openChat != null -> closeChat()
                     showSettings -> showSettings = false
                     showSearch -> showSearch = false
+                    showUploadVideo -> showUploadVideo = false
                 }
             }
 
@@ -674,6 +703,8 @@ fun NovKontaktApp() {
                             closeUserProfile()
                             overlayKey = null
                             showEditProfile = false
+                            showUploadVideo = false
+                            uploadingVideo = false
                             profileEdit = null
                             dataLoaded = false
                             signedIn = false
@@ -690,6 +721,12 @@ fun NovKontaktApp() {
                         onPickAvatar = { uri -> changeAvatar(uri) },
                         onSaveProfile = { edit -> saveProfile(edit) },
                         onSaveMusic = { value -> saveFavoriteMusic(value) },
+                    )
+
+                    showUploadVideo -> UploadVideoScreen(
+                        uploading = uploadingVideo,
+                        onBack = { showUploadVideo = false },
+                        onUpload = { uri, title, description -> uploadVideo(uri, title, description) },
                     )
 
                     openProfileId != null -> UserProfileScreen(
@@ -807,6 +844,7 @@ fun NovKontaktApp() {
                             videoSort = videoSort,
                             onVideoSort = { videoSort = it },
                             onOpenVideo = { video -> openVideoPlayer(video) },
+                            onUploadVideo = { showUploadVideo = true },
                             onSettings = { showSettings = true },
                             onEditProfile = { openEditProfile() },
                             profileStatus = profileStatus,
@@ -936,6 +974,7 @@ private fun MainShell(
     videoSort: VideoSort,
     onVideoSort: (VideoSort) -> Unit,
     onOpenVideo: (Video) -> Unit,
+    onUploadVideo: () -> Unit,
     onSettings: () -> Unit,
     onEditProfile: () -> Unit,
     profileStatus: String,
@@ -1039,6 +1078,7 @@ private fun MainShell(
                 videos = videos,
                 sort = videoSort,
                 onSort = onVideoSort,
+                onUploadVideo = onUploadVideo,
                 onOpenVideo = onOpenVideo,
                 onOpenAuthor = onOpenAuthor,
                 modifier = Modifier.padding(padding),

@@ -99,11 +99,12 @@ fun NovKontaktApp() {
     remember(context) { ApiClient.init(context) }
 
     val hasSession = ApiClient.session() != null || ApiClient.token() != null
+    val hasSavedLogin = remember(context) { ApiClient.savedCredentials() != null }
     val cached = remember { Repository.cached() }
 
     var signedIn by rememberSaveable { mutableStateOf(false) }
     var restoring by remember {
-        mutableStateOf(hasSession && !(signedIn && cached != null))
+        mutableStateOf((hasSession || hasSavedLogin) && !(signedIn && cached != null))
     }
     var dataLoaded by remember { mutableStateOf(signedIn && cached != null) }
     var authLoading by remember { mutableStateOf(false) }
@@ -517,8 +518,78 @@ fun NovKontaktApp() {
         openConversation(Chat(user.id, user, "Start a conversation", "Now"))
     }
 
-    LaunchedEffect(Unit) {
+    /** Starts a fresh server session from saved credentials before showing a login error. */
+    suspend fun restoreSession(credentials: Pair<String, String>?): Boolean {
+        var restored = false
+        var reauthMessage: String? = null
+
+        if (credentials != null) {
+            val result = runCatching {
+                val response = ApiClient.login(credentials.first, credentials.second)
+                // The access token is optional for the dashboard, but keep it current too.
+                runCatching { ApiClient.token(credentials.first, credentials.second) }
+                ApiClient.persist(context)
+                response
+            }
+            result.onSuccess { response ->
+                val user = Repository.loginUser(response.optJSONObject("user"))
+                if (user != null) {
+                    Repository.clearCache()
+                    profile = user
+                    profileStatus = user.status
+                    authError = null
+                    signedIn = true
+                    loadRemoteData(user)
+                    restored = true
+                } else {
+                    reauthMessage = "The server did not return your profile"
+                }
+            }.onFailure { error ->
+                reauthMessage = if (error is ApiClient.InvalidCredentials) {
+                    ApiClient.clearCredentials()
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "Saved sign-in is no longer valid — please log in again"
+                } else {
+                    // Network failure: keep the credentials and try the existing cookie below.
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not restore your session — please try again"
+                }
+            }
+        }
+        if (restored) return true
+
         if (!hasSession) {
+            authError = reauthMessage ?: "Please log in to continue"
+            return false
+        }
+
+        Repository.profile().onSuccess { loaded ->
+            profile = loaded
+            profileStatus = loaded.status
+            authError = null
+            signedIn = true
+            loadRemoteData(loaded)
+            restored = true
+        }.onFailure { error ->
+            if (error is ApiClient.SessionExpired) {
+                ApiClient.clearSession()
+                ApiClient.persist(context)
+                Repository.clearCache()
+            }
+            authError = when {
+                error is ApiClient.SessionExpired -> reauthMessage
+                    ?: "Session expired — please log in again"
+                else -> error.message?.takeIf { it.isNotBlank() }
+                    ?: reauthMessage
+                    ?: "Could not restore your session — please try again"
+            }
+        }
+        return restored
+    }
+
+    LaunchedEffect(Unit) {
+        val credentials = ApiClient.savedCredentials()
+        if (!hasSession && credentials == null) {
             Repository.clearCache()
             signedIn = false
             restoring = false
@@ -533,17 +604,8 @@ fun NovKontaktApp() {
             return@LaunchedEffect
         }
 
-        Repository.profile().onSuccess { loaded ->
-            profile = loaded
-            profileStatus = loaded.status
-            authError = null
-            signedIn = true
-            loadRemoteData(loaded)
-        }.onFailure {
-            ApiClient.clearSession()
-            ApiClient.persist(context)
-            Repository.clearCache()
-            authError = "Session expired — please log in again"
+        if (!restoreSession(credentials)) {
+            dataLoaded = false
             signedIn = false
             closeChat()
             closeVideo()
@@ -695,6 +757,7 @@ fun NovKontaktApp() {
                         onDynamicColor = { dynamicColor = it },
                         onBack = { showSettings = false },
                         onSignOut = {
+                            ApiClient.clearCredentials()
                             ApiClient.clearSession()
                             ApiClient.persist(context)
                             Repository.clearCache()

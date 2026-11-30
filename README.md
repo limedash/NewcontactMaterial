@@ -43,14 +43,21 @@ against the live service:
   thumbnails: `/dashboard/thumbnails/<file>`
 
 Auth uses the `PHPSESSID` cookie plus a bearer `access_token`; both are kept in
-private app preferences. Writes (posts with attachments, `send_message`, comments,
+private app preferences. As in the legacy app, the login/password are also kept
+after a successful sign-in so a new app process can silently start a fresh
+server session when the old cookie expires. The password is encrypted with a
+device-local Android Keystore key before being saved. Signing out removes the
+saved credentials, cookie and token. Writes (posts with attachments, `send_message`, comments,
 friend requests, video likes) go through the same backend and are never simulated
 locally. If a
 request fails, the app shows an error and leaves the UI unchanged. The write
 paths were verified live against the test account.
 
 The saved session is restored on startup and across configuration changes, so
-rotating the screen does not return to the login screen. The last complete data
+rotating the screen does not return to the login screen. When the server has
+expired the session, the app re-authenticates with the saved credentials before
+showing any login screen; only an invalid saved password or a failed network
+retry falls back to manual login. The last complete data
 set is kept in process memory and reused after rotation, so the feed, profile,
 chats, messages, videos and search results do not reload when the Activity is
 recreated. Navigation state, selected tab, search text and open post/chat/video

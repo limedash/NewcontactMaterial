@@ -1,11 +1,20 @@
 package com.novkontakt.expressive.data.network
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -29,9 +38,12 @@ object ApiClient {
     private const val KEY_SESSION = "phpsessid"
     private const val KEY_TOKEN = "access_token"
     private const val KEY_LOGIN = "login"
+    private const val KEY_PASSWORD = "encrypted_password"
+    private const val KEYSTORE_ALIAS = "novkontakt_password"
 
     open class ApiException(message: String, val json: JSONObject? = null) : IOException(message)
     class SessionExpired : ApiException("not logged in")
+    class InvalidCredentials(message: String) : ApiException(message)
 
     @Volatile
     var legacy: Boolean = false
@@ -44,11 +56,15 @@ object ApiClient {
     private var accessToken: String? = null
 
     @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
     var currentUserId: Int = 0
         private set
 
     fun init(context: Context) {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        appContext = context.applicationContext
+        val prefs = appContext!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         phpSession = prefs.getString(KEY_SESSION, null)
         accessToken = prefs.getString(KEY_TOKEN, null)
         savedLogin = prefs.getString(KEY_LOGIN, null)
@@ -71,6 +87,73 @@ object ApiClient {
 
     fun session(): String? = phpSession
     fun token(): String? = accessToken
+
+    /** Remembers login/password so a new app process can silently start a fresh session. */
+    fun saveCredentials(username: String, password: String) {
+        val context = appContext ?: return
+        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, credentialsKey(), GCMParameterSpec(128, iv))
+        val encrypted = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LOGIN, username)
+            .putString(KEY_PASSWORD, Base64.encodeToString(iv + encrypted, Base64.NO_WRAP))
+            .commit()
+        savedLogin = username
+    }
+
+    /** Returns the saved credentials only when they can be decrypted on this device. */
+    fun savedCredentials(): Pair<String, String>? {
+        val context = appContext ?: return null
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val login = prefs.getString(KEY_LOGIN, null) ?: return null
+        val encoded = prefs.getString(KEY_PASSWORD, null) ?: return null
+        return try {
+            val blob = Base64.decode(encoded, Base64.DEFAULT)
+            val iv = blob.copyOfRange(0, 12)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, credentialsKey(), GCMParameterSpec(128, iv))
+            login to String(cipher.doFinal(blob.copyOfRange(12, blob.size)), Charsets.UTF_8)
+        } catch (e: Exception) {
+            clearCredentials()
+            null
+        }
+    }
+
+    /** Called only on explicit sign-out or when saved credentials are rejected by the server. */
+    fun clearCredentials() {
+        appContext?.applicationContext
+            ?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            ?.edit()
+            ?.remove(KEY_LOGIN)
+            ?.remove(KEY_PASSWORD)
+            ?.commit()
+        savedLogin = null
+        runCatching {
+            KeyStore.getInstance("AndroidKeyStore")
+                .apply { load(null) }
+                .deleteEntry(KEYSTORE_ALIAS)
+        }
+    }
+
+    private fun credentialsKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getEntry(KEYSTORE_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+            ?.let { return it }
+        val spec = KeyGenParameterSpec.Builder(
+            KEYSTORE_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            .apply { init(spec) }
+            .generateKey()
+    }
 
     fun rememberUserId(id: Int) {
         if (id != 0) currentUserId = id
@@ -111,18 +194,20 @@ object ApiClient {
         if (value.isNotBlank()) {
             accessToken = value
             response.optString("login", username).let { savedLogin = it }
+            flush()
         }
         response
     }
 
     suspend fun login(username: String, password: String): JSONObject = withContext(Dispatchers.IO) {
         val response = ajax("login", mapOf("username" to username, "password" to password), post = true)
-        if (response.optBoolean("success")) {
-            val user = response.optJSONObject("user")
-            val id = user?.optInt("id", 0) ?: 0
-            if (id != 0) currentUserId = id
-            savedLogin = username
+        if (!response.optBoolean("success")) {
+            throw InvalidCredentials(response.optString("error", "Invalid login or password"))
         }
+        val user = response.optJSONObject("user")
+        val id = user?.optInt("id", 0) ?: 0
+        if (id != 0) currentUserId = id
+        saveCredentials(username, password)
         response
     }
 
@@ -273,6 +358,7 @@ object ApiClient {
     fun clearSession() {
         phpSession = null
         accessToken = null
+        flush()
     }
 
     fun persist(context: Context) {
@@ -281,7 +367,12 @@ object ApiClient {
             .putString(KEY_SESSION, phpSession)
             .putString(KEY_TOKEN, accessToken)
             .putString(KEY_LOGIN, savedLogin)
-            .apply()
+            .commit()
+    }
+
+    /** Saves a refreshed cookie/token immediately, before the caller can be killed. */
+    private fun flush() {
+        appContext?.let(::persist)
     }
 
     private fun request(
@@ -342,6 +433,7 @@ object ApiClient {
         for (header in headers) {
             val match = Regex("PHPSESSID=([^;]+)").find(header) ?: continue
             phpSession = match.groupValues[1]
+            flush()
             break
         }
     }

@@ -1,7 +1,3 @@
-# NewcontactMaterial
-
----
-
 # NovKontakt — Material 3 Expressive rewrite
 
 This project is a ground-up rewrite of the legacy `nvk.apk` (an old View-based
@@ -35,6 +31,8 @@ against the live service:
 - `GET /api/counters.php`
 - `GET /dashboard/my_videos.php?sort=popular|date` and `/dashboard/video.php?id=<id>`
   (HTML pages; the video grid/detail is parsed from the server markup)
+- `POST /dashboard/profile.php` with the real `update_profile`, `update_music`
+  and multipart `update_avatar` form fields
 - `POST /dashboard/video.php?id=<id>&v=2` with `like=1` toggles a video like;
   the returned page carries the updated count and `like-btn liked` state
 - Avatars: `/dashboard/avatars/<file>`, uploads: `/dashboard/uploads/<file>`,
@@ -59,12 +57,19 @@ authors open a server-backed profile loaded from `get_profile&id=<id>`. The post
 payload omits comment avatars, so those are resolved from the same endpoint.
 
 Friend requests are sent through `add_friend`; incoming requests are listed and
-accepted/rejected through `router.php`. Profile name, status and favorite music
-are saved through the real `dashboard/profile.php` forms. The backend has no
+accepted/rejected through `router.php`. Profile name, status, favorite music and
+the profile photo are saved through the real `dashboard/profile.php` forms. The
+photo is posted as a multipart `avatar` file with `update_avatar=1`, then
+verified against `get_profile` before the UI changes. The backend has no
 endpoints for photos, post/comment likes, or removing friends, so those surfaces
 are labeled as unavailable. Music has no player endpoint, so there is no music
 screen; favorite music is editable only as profile text. No placeholder content
 is shown.
+
+The APK's `versionName` and `versionCode` are derived from the single
+`appVersion` value in `app/build.gradle.kts`. GitHub release tag `vX.Y.Z` must
+use the same `X.Y.Z`; the built APK is verified with `apkanalyzer` before it is
+uploaded.
 
 ## What was rewritten
 

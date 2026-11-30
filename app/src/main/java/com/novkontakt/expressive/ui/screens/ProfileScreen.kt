@@ -111,7 +111,7 @@ fun ProfileScreen(
         }
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Box(modifier = Modifier.offset(y = (-44).dp)) {
-                Avatar(user, size = 104.dp)
+                Avatar(user, size = 104.dp, onClick = onEditProfile)
             }
             Text(
                 user.name,

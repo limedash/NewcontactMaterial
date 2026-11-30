@@ -1,6 +1,8 @@
 package com.novkontakt.expressive.data.network
 
+import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.text.Html
 import com.novkontakt.expressive.data.Chat
 import com.novkontakt.expressive.data.ChatMessage
@@ -95,6 +97,12 @@ object Repository {
 
     fun cacheUserProfile(profile: UserProfile) {
         synchronized(userProfileCache) { userProfileCache[profile.user.id] = profile }
+    }
+
+    /** Forces the next refresh to resolve this person's avatar from the server again. */
+    fun invalidateAvatar(userId: Int) {
+        synchronized(userProfileCache) { userProfileCache.remove(userId.toString()) }
+        synchronized(commentAvatarCache) { commentAvatarCache.remove(userId) }
     }
 
     fun clearCache() {
@@ -313,6 +321,85 @@ object Repository {
             throw ApiClient.ApiException("The server did not save the favorite music")
         }
         saved
+    }
+
+    /** Uploads the selected image to the real multipart `update_avatar` form. */
+    suspend fun updateAvatar(context: Context, uri: Uri): Result<User> = runCatching {
+        val mime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+        if (mime !in setOf("image/jpeg", "image/png", "image/webp", "image/gif")) {
+            throw ApiClient.ApiException("Choose a JPEG, PNG, WebP or GIF image")
+        }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw ApiClient.ApiException("Could not read that image")
+        if (bytes.isEmpty()) throw ApiClient.ApiException("That image is empty")
+        if (bytes.size > 10 * 1024 * 1024) {
+            throw ApiClient.ApiException("Choose an image smaller than 10 MB")
+        }
+
+        val previous = currentAvatarFile()
+        ApiClient.dashboardUpload(
+            path = "profile.php",
+            fields = mapOf("update_avatar" to "1"),
+            filePart = "avatar",
+            fileName = uploadFileName(displayName(context, uri), mime),
+            mimeType = mime,
+            bytes = bytes,
+        )
+
+        val response = ApiClient.ajax("get_profile")
+        val p = response.optJSONObject("profile")
+            ?: throw ApiClient.ApiException("The server did not return your profile")
+        val userId = p.optInt("id", ApiClient.currentUserId)
+        ApiClient.rememberUserId(userId)
+        val updated = p.optString("avatar", "").takeIf { it.isNotBlank() && it != "null" }
+            ?: throw ApiClient.ApiException("The server did not return a profile photo")
+        if (previous.isNotBlank() && previous == updated) {
+            throw ApiClient.ApiException("The server did not change the profile photo")
+        }
+        invalidateAvatar(userId)
+        apiUser(
+            id = userId,
+            first = p.optString("first_name", ""),
+            last = p.optString("last_name", ""),
+            avatar = updated,
+            status = p.optString("status", ""),
+            friends = p.optInt("friends_count", 0),
+            posts = p.optInt("posts_count", 0),
+        )
+    }
+
+    private suspend fun currentAvatarFile(): String {
+        val p = ApiClient.ajax("get_profile").optJSONObject("profile") ?: return ""
+        return p.optString("avatar", "").takeIf { it != "null" }.orEmpty()
+    }
+
+    private fun displayName(context: Context, uri: Uri): String? {
+        if (uri.scheme != "content") return uri.lastPathSegment
+        return context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+        }
+    }
+
+    private fun uploadFileName(name: String?, mime: String): String {
+        val original = name?.substringAfterLast('/').orEmpty()
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(120)
+        val extension = original.substringAfterLast('.', "").lowercase()
+        if (extension in setOf("jpg", "jpeg", "png", "webp", "gif")) return original
+        val fallback = when (mime) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/gif" -> "gif"
+            else -> "jpg"
+        }
+        return "avatar.$fallback"
     }
 
     private fun parseProfileEdit(html: String): ProfileEdit = ProfileEdit(

@@ -1,6 +1,7 @@
 package com.novkontakt.expressive.data.network
 
 import android.content.Context
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -156,14 +157,62 @@ object ApiClient {
 
     suspend fun counters(): JSONObject = ajax("counters")
 
-    /** Fetches the legacy dashboard HTML, which is where videos are exposed. */
-    suspend fun dashboardHtml(path: String): String = dashboardRequest(path, null)
+    /** Fetches the legacy dashboard HTML, which is where videos and profile forms live. */
+    suspend fun dashboardHtml(path: String): String = dashboardRequest(path, null, "")
 
-    /** Posts a form to the legacy dashboard HTML (used by video likes). */
+    /** Posts a form to the legacy dashboard HTML (used by video likes and profile edits). */
     suspend fun dashboardPost(path: String, fields: Map<String, String>): String =
-        dashboardRequest(path, encode(fields))
+        dashboardRequest(
+            path,
+            encode(fields).toByteArray(Charsets.UTF_8),
+            "application/x-www-form-urlencoded; charset=UTF-8",
+        )
 
-    private suspend fun dashboardRequest(path: String, body: String?): String = withContext(Dispatchers.IO) {
+    /** Uploads a real multipart file to the legacy dashboard profile form. */
+    suspend fun dashboardUpload(
+        path: String,
+        fields: Map<String, String>,
+        filePart: String,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): String = withContext(Dispatchers.IO) {
+        val boundary = "NovKontaktBoundary${System.nanoTime()}"
+        val body = multipartBody(boundary, fields, filePart, fileName, mimeType, bytes)
+        dashboardRequest(path, body, "multipart/form-data; boundary=$boundary")
+    }
+
+    private fun multipartBody(
+        boundary: String,
+        fields: Map<String, String>,
+        filePart: String,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): ByteArray = ByteArrayOutputStream().use { out ->
+        fun write(value: String) = out.write(value.toByteArray(Charsets.UTF_8))
+        fields.forEach { (name, value) ->
+            write("--$boundary\r\n")
+            write("Content-Disposition: form-data; name=\"${multipartText(name)}\"\r\n\r\n")
+            write(multipartText(value))
+            write("\r\n")
+        }
+        write("--$boundary\r\n")
+        write("Content-Disposition: form-data; name=\"${multipartText(filePart)}\"; filename=\"${multipartText(fileName)}\"\r\n")
+        write("Content-Type: $mimeType\r\n\r\n")
+        out.write(bytes)
+        write("\r\n--$boundary--\r\n")
+        out.toByteArray()
+    }
+
+    private fun multipartText(value: String): String =
+        value.replace("\"", "%22").replace("\r", "").replace("\n", "")
+
+    private suspend fun dashboardRequest(
+        path: String,
+        body: ByteArray?,
+        contentType: String,
+    ): String = withContext(Dispatchers.IO) {
         val url = "$baseUrl/dashboard/${path.removePrefix("/")}"
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.requestMethod = if (body == null) "GET" else "POST"
@@ -176,8 +225,9 @@ object ApiClient {
 
         if (body != null) {
             connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            connection.setFixedLengthStreamingMode(body.size)
+            connection.setRequestProperty("Content-Type", contentType)
+            connection.outputStream.use { it.write(body) }
         }
 
         try {

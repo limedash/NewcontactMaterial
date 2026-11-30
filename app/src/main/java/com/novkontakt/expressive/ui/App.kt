@@ -121,6 +121,7 @@ fun NovKontaktApp() {
     var videoDetail by remember { mutableStateOf(openVideoKey?.let(Repository::cachedVideo)) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showEditProfile by rememberSaveable { mutableStateOf(false) }
+    var avatarUploading by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showPhotos by rememberSaveable { mutableStateOf(false) }
     var themeName by rememberSaveable { mutableStateOf(ThemeMode.System.name) }
@@ -433,6 +434,26 @@ fun NovKontaktApp() {
         }
     }
 
+    fun changeAvatar(uri: Uri) {
+        if (avatarUploading) return
+        avatarUploading = true
+        scope.launch {
+            try {
+                val result = Repository.updateAvatar(context, uri)
+                if (result.isSuccess) {
+                    loadRemoteData()
+                    snackbarHostState.showSnackbar("Profile photo updated")
+                } else {
+                    snackbarHostState.showSnackbar(
+                        result.exceptionOrNull()?.message ?: "Could not change profile photo",
+                    )
+                }
+            } finally {
+                avatarUploading = false
+            }
+        }
+    }
+
     fun openConversation(chat: Chat) {
         openChatKey = chat.id
         openChatUserId = chat.user.id
@@ -665,7 +686,10 @@ fun NovKontaktApp() {
 
                     showEditProfile -> EditProfileScreen(
                         initial = profileEdit,
+                        avatarUrl = profile?.avatarUrl,
+                        avatarUploading = avatarUploading,
                         onBack = { showEditProfile = false },
+                        onPickAvatar = { uri -> changeAvatar(uri) },
                         onSaveProfile = { edit -> saveProfile(edit) },
                         onSaveMusic = { value -> saveFavoriteMusic(value) },
                     )

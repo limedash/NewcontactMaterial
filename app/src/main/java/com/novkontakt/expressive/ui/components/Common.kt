@@ -129,7 +129,7 @@ fun NameWithBadges(
             Icon(
                 Icons.Filled.Check,
                 contentDescription = "Verified",
-                tint = Color(0xFF2196F3),
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -138,7 +138,7 @@ fun NameWithBadges(
             Icon(
                 Icons.Filled.Construction,
                 contentDescription = "Developer",
-                tint = Color(0xFF8E5CF5),
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(16.dp),
             )
         }

@@ -55,9 +55,11 @@ recreated. Navigation state, selected tab, search text and open post/chat/video
 screens are also preserved.
 
 Friend requests are sent through `add_friend`; incoming requests are listed and
-accepted/rejected through `router.php`. The backend has no endpoints for music,
-photos, likes, saving status, or removing friends, so those surfaces are labeled
-as unavailable. No placeholder content is shown.
+accepted/rejected through `router.php`. The backend has no endpoints for photos,
+post/comment likes, saving status, or removing friends, so those surfaces are
+labeled as unavailable. Music has no player endpoint, so there is no music screen;
+the only music-related data is a profile's favorite-music field when the server
+returns one. No placeholder content is shown.
 
 ## What was rewritten
 
@@ -68,7 +70,7 @@ as unavailable. No placeholder content is shown.
 | `NewsfeedActivity`, news items | Server-backed feed with expressive post cards and real comments |
 | `DialogsActivity`, `ChatActivity` | Server-backed conversation list and chat with real sending |
 | `FriendsActivity`, friend requests | Friends tabs, search, accept/decline requests |
-| `AudioListActivity`, player | Explicit "music unavailable" empty state (no backend endpoint) |
+| Videos section | Server-backed video grid, playback and real video likes |
 | `ProfileActivity`, wall | Real profile counts, read-only status and server-backed wall preview |
 | Menus / settings XML | Settings screen with theme mode, dynamic color toggle |
 | `NewPostActivity`, comments | Composer and detail sheet wired to the backend |

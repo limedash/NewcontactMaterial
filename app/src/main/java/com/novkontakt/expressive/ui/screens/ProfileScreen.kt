@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
@@ -57,7 +56,6 @@ fun ProfileScreen(
     onSettings: () -> Unit,
     onMessages: () -> Unit,
     onFriends: () -> Unit,
-    onMusic: () -> Unit,
     onVideos: () -> Unit,
     onPhotos: () -> Unit,
     modifier: Modifier = Modifier,
@@ -141,7 +139,6 @@ fun ProfileScreen(
             ProfileLink(Icons.Filled.People, "Friends", "${user.friends} friends", onFriends)
             ProfileLink(Icons.Filled.Email, "Messages", "Open conversations", onMessages)
             ProfileLink(Icons.Filled.PhotoLibrary, "Photos and albums", "Not available on this server", onPhotos)
-            ProfileLink(Icons.Filled.MusicNote, "Music", "Not available on this server", onMusic)
             ProfileLink(Icons.Filled.VideoLibrary, "Videos", "Browse uploaded videos", onVideos)
             Spacer(Modifier.height(24.dp))
 

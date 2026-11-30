@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -59,7 +58,6 @@ import com.novkontakt.expressive.ui.screens.ChatScreen
 import com.novkontakt.expressive.ui.screens.FeedScreen
 import com.novkontakt.expressive.ui.screens.FriendsScreen
 import com.novkontakt.expressive.ui.screens.MessagesScreen
-import com.novkontakt.expressive.ui.screens.MusicScreen
 import com.novkontakt.expressive.ui.screens.NewPostSheet
 import com.novkontakt.expressive.ui.screens.PhotoAlbumScreen
 import com.novkontakt.expressive.ui.screens.PostDetailSheet
@@ -81,7 +79,6 @@ private val tabs = listOf(
     Triple("News", Icons.Filled.Home, "Feed"),
     Triple("Messages", Icons.Filled.Email, "Chats"),
     Triple("Friends", Icons.Filled.People, "Friends"),
-    Triple("Music", Icons.Filled.MusicNote, "Music"),
     Triple("Videos", Icons.Filled.VideoLibrary, "Videos"),
     Triple("Profile", Icons.Filled.Person, "Profile"),
 )
@@ -609,8 +606,7 @@ fun NovKontaktApp() {
                             onSearch = { showSearch = true },
                             onMessages = { selectedTab = 1 },
                             onFriends = { selectedTab = 2 },
-                            onMusic = { selectedTab = 3 },
-                            onVideos = { selectedTab = 4 },
+                            onVideos = { selectedTab = 3 },
                             videos = videos,
                             videoSort = videoSort,
                             onVideoSort = { videoSort = it },
@@ -736,7 +732,6 @@ private fun MainShell(
     onSearch: () -> Unit,
     onMessages: () -> Unit,
     onFriends: () -> Unit,
-    onMusic: () -> Unit,
     onVideos: () -> Unit,
     videos: List<Video>,
     videoSort: VideoSort,
@@ -810,7 +805,7 @@ private fun MainShell(
                 user = user,
                 onOpenPost = onOpenPost,
                 onSearch = onSearch,
-                onProfile = { onTab(5) },
+                onProfile = { onTab(4) },
                 modifier = Modifier.padding(padding),
             )
 
@@ -830,9 +825,7 @@ private fun MainShell(
                 modifier = Modifier.padding(padding),
             )
 
-            3 -> MusicScreen(modifier = Modifier.padding(padding))
-
-            4 -> VideosScreen(
+            3 -> VideosScreen(
                 videos = videos,
                 sort = videoSort,
                 onSort = onVideoSort,
@@ -847,7 +840,6 @@ private fun MainShell(
                 onSettings = onSettings,
                 onMessages = onMessages,
                 onFriends = onFriends,
-                onMusic = onMusic,
                 onVideos = onVideos,
                 onPhotos = onPhotos,
                 modifier = Modifier.padding(padding),

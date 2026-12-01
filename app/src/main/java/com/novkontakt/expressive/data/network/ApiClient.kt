@@ -85,6 +85,14 @@ object ApiClient {
     fun uploadUrl(file: String?): String =
         if (file.isNullOrBlank() || file == "null") "" else "$baseUrl/dashboard/uploads/$file"
 
+    /** Resolves a relative dashboard asset (such as a comment emoji) to a real URL. */
+    fun resolveUrl(value: String?): String = when {
+        value.isNullOrBlank() || value == "null" -> ""
+        value.startsWith("http://", ignoreCase = true) ||
+            value.startsWith("https://", ignoreCase = true) -> value
+        else -> "$baseUrl/dashboard/${value.removePrefix("/").removePrefix("dashboard/")}"
+    }
+
     fun session(): String? = phpSession
     fun token(): String? = accessToken
 

@@ -23,6 +23,7 @@ data class PostComment(
     val author: User,
     val text: String,
     val time: String,
+    val imageUrls: List<String> = emptyList(),
 )
 
 data class Post(

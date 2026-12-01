@@ -59,6 +59,7 @@ import com.novkontakt.expressive.data.Video
 import com.novkontakt.expressive.data.VideoSort
 import com.novkontakt.expressive.data.network.ApiClient
 import com.novkontakt.expressive.data.network.Repository
+import com.novkontakt.expressive.ui.components.FullscreenImage
 import com.novkontakt.expressive.ui.screens.ChatScreen
 import com.novkontakt.expressive.ui.screens.EditProfileScreen
 import com.novkontakt.expressive.ui.screens.FeedScreen
@@ -129,6 +130,7 @@ fun NovKontaktApp() {
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showUploadVideo by rememberSaveable { mutableStateOf(false) }
     var uploadingVideo by rememberSaveable { mutableStateOf(false) }
+    var fullscreenImage by rememberSaveable { mutableStateOf<String?>(null) }
     var themeName by rememberSaveable { mutableStateOf(ThemeMode.System.name) }
     var dynamicColor by rememberSaveable { mutableStateOf(true) }
 
@@ -714,10 +716,12 @@ fun NovKontaktApp() {
             color = MaterialTheme.colorScheme.background,
         ) {
             BackHandler(
-                enabled = overlay != null || showEditProfile || openProfileId != null ||
-                    openVideo != null || openChat != null || showSettings || showSearch || showUploadVideo,
+                enabled = fullscreenImage != null || overlay != null || showEditProfile ||
+                    openProfileId != null || openVideo != null || openChat != null ||
+                    showSettings || showSearch || showUploadVideo,
             ) {
                 when {
+                    fullscreenImage != null -> fullscreenImage = null
                     overlay != null -> overlayKey = null
                     showEditProfile -> showEditProfile = false
                     openProfileId != null -> closeUserProfile()
@@ -918,6 +922,7 @@ fun NovKontaktApp() {
                             onVideoSort = { videoSort = it },
                             onOpenVideo = { video -> openVideoPlayer(video) },
                             onOpenVideoId = { id -> openVideoId(id) },
+                            onOpenImage = { url -> fullscreenImage = url },
                             onUploadVideo = { showUploadVideo = true },
                             onSettings = { showSettings = true },
                             onEditProfile = { openEditProfile() },
@@ -996,6 +1001,7 @@ fun NovKontaktApp() {
                         onDismiss = { overlayKey = null },
                         onOpenUser = { user -> openUserProfile(user) },
                         onOpenVideo = { id -> openVideoId(id) },
+                        onOpenImage = { url -> fullscreenImage = url },
                         onAddComment = { text ->
                             scope.launch {
                                 val pid = current.post.id.toIntOrNull()
@@ -1019,6 +1025,10 @@ fun NovKontaktApp() {
                         },
                     )
                 }
+            }
+
+            fullscreenImage?.let { url ->
+                FullscreenImage(url = url, onDismiss = { fullscreenImage = null })
             }
         }
     }
@@ -1052,6 +1062,7 @@ private fun MainShell(
     onVideoSort: (VideoSort) -> Unit,
     onOpenVideo: (Video) -> Unit,
     onOpenVideoId: (String) -> Unit,
+    onOpenImage: (String) -> Unit,
     onUploadVideo: () -> Unit,
     onSettings: () -> Unit,
     onEditProfile: () -> Unit,
@@ -1130,6 +1141,7 @@ private fun MainShell(
                 onOpenPost = onOpenPost,
                 onOpenUser = onOpenProfile,
                 onOpenVideo = onOpenVideoId,
+                onOpenImage = onOpenImage,
                 onSearch = onSearch,
                 onProfile = { onTab(4) },
                 modifier = Modifier.padding(padding),
@@ -1173,6 +1185,7 @@ private fun MainShell(
                 onVideos = onVideos,
                 onEditProfile = onEditProfile,
                 onOpenVideo = onOpenVideoId,
+                onOpenImage = onOpenImage,
                 modifier = Modifier.padding(padding),
             )
         }

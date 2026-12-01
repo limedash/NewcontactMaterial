@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +53,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.novkontakt.expressive.data.Post
 import com.novkontakt.expressive.data.User
@@ -159,18 +164,58 @@ fun NameWithBadges(
     }
 }
 
+/** A compact image preview; the full, uncropped image opens when it is tapped. */
 @Composable
-fun PostMedia(
-    imageUrl: String?,
+fun ImageThumbnail(
+    url: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    size: Dp = 88.dp,
 ) {
-    if (imageUrl.isNullOrBlank() || imageUrl == "null") return
     AsyncImage(
-        model = imageUrl,
-        contentDescription = "Post photo",
-        modifier = modifier,
-        contentScale = ContentScale.Fit,
+        model = url,
+        contentDescription = "Open image fullscreen",
+        modifier = modifier
+            .size(size)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+        contentScale = ContentScale.Crop,
     )
+}
+
+/** Shows a server image at the full screen size without cropping it. */
+@Composable
+fun FullscreenImage(url: String, onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = url,
+                contentDescription = "Fullscreen image",
+                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                contentScale = ContentScale.Fit,
+            )
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = "Close image",
+                    tint = Color.White,
+                )
+            }
+        }
+    }
 }
 
 /** Renders the photo, audio and video attachments returned by the real post API. */
@@ -178,14 +223,13 @@ fun PostMedia(
 fun PostAttachments(
     post: Post,
     onOpenVideo: (String) -> Unit,
+    onOpenImage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!post.imageUrl.isNullOrBlank()) {
-            PostMedia(
-                imageUrl = post.imageUrl,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        val imageUrl = post.imageUrl?.takeIf { it.isNotBlank() && it != "null" }
+        if (imageUrl != null) {
+            ImageThumbnail(url = imageUrl, onClick = { onOpenImage(imageUrl) })
         }
         if (!post.audioUrl.isNullOrBlank()) {
             AudioAttachment(post.audioUrl)

@@ -936,6 +936,27 @@ object Repository {
         return badgesForUser(userId)
     }
 
+    private val commentImageTag = Regex(
+        """<img[^>]+src=["']([^"']+)["']""",
+        setOf(RegexOption.IGNORE_CASE),
+    )
+    private val commentImageLink = Regex(
+        """https?://[^\s"'<>]+?\.(?:png|jpe?g|gif|webp|bmp)(?:\?[^\s"'<>]*)?""",
+        setOf(RegexOption.IGNORE_CASE),
+    )
+
+    /** Comment images are embedded in `message_html` or posted as plain image links. */
+    private fun commentImages(json: JSONObject): List<String> {
+        val html = json.optString("message_html", "")
+        val text = json.optString("message", "")
+        return (commentImageTag.findAll(html).map { it.groupValues[1] } +
+            commentImageLink.findAll(text).map { it.value })
+            .map { ApiClient.resolveUrl(it.replace("&amp;", "&")) }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .toList()
+    }
+
     private suspend fun JSONArray?.comments(): List<PostComment> = objects().map { c ->
         val authorId = c.optInt("user_id")
         val badges = commentBadges(authorId)
@@ -951,6 +972,7 @@ object Repository {
             ),
             text = c.optString("message", ""),
             time = prettyTime(c.optString("created_at", "")),
+            imageUrls = commentImages(c),
         )
     }
 

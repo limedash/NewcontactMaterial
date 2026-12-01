@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Comment
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -43,6 +42,7 @@ fun FeedScreen(
     onOpenPost: (Post) -> Unit,
     onOpenUser: (User) -> Unit,
     onOpenVideo: (String) -> Unit,
+    onOpenImage: (String) -> Unit,
     onSearch: () -> Unit,
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
@@ -74,6 +74,7 @@ fun FeedScreen(
                     onComment = { onOpenPost(post) },
                     onOpenUser = onOpenUser,
                     onOpenVideo = onOpenVideo,
+                    onOpenImage = onOpenImage,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -88,9 +89,9 @@ fun PostCard(
     onComment: () -> Unit,
     onOpenUser: (User) -> Unit,
     onOpenVideo: (String) -> Unit,
+    onOpenImage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -121,25 +122,14 @@ fun PostCard(
                 Text(post.text, style = MaterialTheme.typography.bodyLarge)
             }
             Spacer(Modifier.height(14.dp))
-            PostAttachments(post = post, onOpenVideo = onOpenVideo)
+            PostAttachments(
+                post = post,
+                onOpenVideo = onOpenVideo,
+                onOpenImage = onOpenImage,
+            )
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.FavoriteBorder,
-                            contentDescription = "Likes are not supported by this server",
-                            tint = muted,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Likes unavailable", style = MaterialTheme.typography.labelLarge, color = muted)
-                    }
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)

@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -62,6 +64,7 @@ import com.novkontakt.expressive.data.PostComment
 import com.novkontakt.expressive.data.User
 import com.novkontakt.expressive.ui.components.Avatar
 import com.novkontakt.expressive.ui.components.EmptyState
+import com.novkontakt.expressive.ui.components.ImageThumbnail
 import com.novkontakt.expressive.ui.components.NameWithBadges
 import com.novkontakt.expressive.ui.components.PostAttachments
 
@@ -198,6 +201,7 @@ fun PostDetailSheet(
     onAddComment: (String) -> Unit,
     onOpenUser: (User) -> Unit,
     onOpenVideo: (String) -> Unit,
+    onOpenImage: (String) -> Unit,
 ) {
     var comment by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
@@ -226,7 +230,11 @@ fun PostDetailSheet(
                 Text(post.text, style = MaterialTheme.typography.bodyLarge)
             }
             Spacer(Modifier.height(14.dp))
-            PostAttachments(post = post, onOpenVideo = onOpenVideo)
+            PostAttachments(
+                post = post,
+                onOpenVideo = onOpenVideo,
+                onOpenImage = onOpenImage,
+            )
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
                 Spacer(Modifier.height(18.dp))
                 Text("${post.comments} comments", style = MaterialTheme.typography.titleMedium)
@@ -243,7 +251,7 @@ fun PostDetailSheet(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(post.commentList, key = { it.id }) { item ->
-                            CommentRow(item, onOpenUser)
+                            CommentRow(item, onOpenUser, onOpenImage)
                         }
                     }
                 }
@@ -278,7 +286,11 @@ fun PostDetailSheet(
 }
 
 @Composable
-private fun CommentRow(comment: PostComment, onOpenUser: (User) -> Unit) {
+private fun CommentRow(
+    comment: PostComment,
+    onOpenUser: (User) -> Unit,
+    onOpenImage: (String) -> Unit,
+) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Avatar(comment.author, size = 36.dp, onClick = { onOpenUser(comment.author) })
         Spacer(Modifier.width(10.dp))
@@ -289,6 +301,21 @@ private fun CommentRow(comment: PostComment, onOpenUser: (User) -> Unit) {
                 modifier = Modifier.clickable { onOpenUser(comment.author) },
             )
             Text(comment.text, style = MaterialTheme.typography.bodyMedium)
+            if (comment.imageUrls.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    comment.imageUrls.forEach { url ->
+                        ImageThumbnail(
+                            url = url,
+                            onClick = { onOpenImage(url) },
+                            size = 64.dp,
+                        )
+                    }
+                }
+            }
             Text(
                 comment.time,
                 style = MaterialTheme.typography.labelSmall,

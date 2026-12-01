@@ -81,13 +81,14 @@ verified against `get_profile` before the UI changes. The post composer submits
 video at the same time. Video attachments use a generated random file name; the
 server automatically creates a Videos entry with that name and links it from
 the post through `video_id`. Only posts with a valid positive `video_id` show a
-video preview; posts without one show no video control. Attached photos keep
-their original aspect ratio, are shown in full instead of being cropped to a
-fixed-height thumbnail, and run edge-to-edge inside the post card instead of
-sitting in a padded frame. The saved post is re-read from `get_posts` before
-the feed changes. The backend has no
-endpoint for a photo library, so the Photos tab is not shown. Post/comment
-likes and removing friends are also unavailable. Music has no player endpoint,
+video preview; posts without one show no video control. Attached photos are
+shown as small thumbnails inside the post; tapping one opens the real image
+fullscreen without cropping. Comment images embedded in server `message_html`
+or posted as plain image links get the same small thumbnail and fullscreen
+viewer. The saved post is re-read from `get_posts` before the feed changes. The
+backend has no endpoint for a photo library, so the Photos tab is not shown.
+The feed has no like counter because the server has no post likes. Removing
+friends is also unavailable. Music has no player endpoint,
 so there is no music screen; favorite music is editable only as profile text.
 No placeholder content is shown.
 
@@ -109,7 +110,7 @@ displayed version always matches the installed APK.
 | Videos section | Server-backed video grid, real uploads, playback and real video likes |
 | `ProfileActivity`, wall | Real profile counts, editable name/status/favorite music and server-backed wall preview |
 | Menus / settings XML | Settings screen with theme mode, dynamic color toggle |
-| `NewPostActivity`, comments | Composer with real photo/audio/video attachments, detail sheet with media playback |
+| `NewPostActivity`, comments | Composer with real photo/audio/video attachments, thumbnail previews with fullscreen image viewer, detail sheet with media playback |
 | Search / photo viewer | Server-backed people search; unsupported photo library removed |
 
 ## Material 3 Expressive details

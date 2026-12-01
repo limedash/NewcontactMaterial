@@ -60,6 +60,7 @@ fun ProfileScreen(
     onVideos: () -> Unit,
     onEditProfile: () -> Unit,
     onOpenVideo: (String) -> Unit,
+    onOpenImage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scroll = rememberScrollState()
@@ -181,7 +182,11 @@ fun ProfileScreen(
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                         )
                         Spacer(Modifier.height(12.dp))
-                        PostAttachments(post = latest, onOpenVideo = onOpenVideo)
+                        PostAttachments(
+                            post = latest,
+                            onOpenVideo = onOpenVideo,
+                            onOpenImage = onOpenImage,
+                        )
                         Spacer(Modifier.height(16.dp))
                     }
                 }

@@ -206,70 +206,73 @@ fun PostDetailSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(post.author, size = 44.dp, onClick = { onOpenUser(post.author) })
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    NameWithBadges(
-                        name = post.author.name,
-                        verified = post.author.verified,
-                        isDeveloper = post.author.isDeveloper,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.clickable { onOpenUser(post.author) },
-                    )
-                    Text(post.time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(post.author, size = 44.dp, onClick = { onOpenUser(post.author) })
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        NameWithBadges(
+                            name = post.author.name,
+                            verified = post.author.verified,
+                            isDeveloper = post.author.isDeveloper,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.clickable { onOpenUser(post.author) },
+                        )
+                        Text(post.time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
+                Spacer(Modifier.height(14.dp))
+                Text(post.text, style = MaterialTheme.typography.bodyLarge)
             }
             Spacer(Modifier.height(14.dp))
-            Text(post.text, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(14.dp))
             PostAttachments(post = post, onOpenVideo = onOpenVideo)
-            Spacer(Modifier.height(18.dp))
-            Text("${post.comments} comments", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            if (post.commentList.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Filled.Comment,
-                    title = "No comments yet",
-                    body = "Comments from the server will appear here.",
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.heightIn(min = 80.dp, max = 240.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(post.commentList, key = { it.id }) { item ->
-                        CommentRow(item, onOpenUser)
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+                Spacer(Modifier.height(18.dp))
+                Text("${post.comments} comments", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                if (post.commentList.isEmpty()) {
+                    EmptyState(
+                        icon = Icons.Filled.Comment,
+                        title = "No comments yet",
+                        body = "Comments from the server will appear here.",
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(min = 80.dp, max = 240.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(post.commentList, key = { it.id }) { item ->
+                            CommentRow(item, onOpenUser)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = comment,
+                        onValueChange = { comment = it },
+                        placeholder = { Text("Your comment") },
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(
+                        onClick = {
+                            if (comment.isNotBlank()) {
+                                onAddComment(comment.trim())
+                                comment = ""
+                            }
+                        },
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                    ) {
+                        Icon(Icons.Filled.Send, contentDescription = "Send", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = comment,
-                    onValueChange = { comment = it },
-                    placeholder = { Text("Your comment") },
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = {
-                        if (comment.isNotBlank()) {
-                            onAddComment(comment.trim())
-                            comment = ""
-                        }
-                    },
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                ) {
-                    Icon(Icons.Filled.Send, contentDescription = "Send", tint = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
-            Spacer(Modifier.height(20.dp))
         }
     }
 }

@@ -97,56 +97,60 @@ fun PostCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(post.author, size = 44.dp, onClick = { onOpenUser(post.author) })
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    NameWithBadges(
-                        name = post.author.name,
-                        verified = post.author.verified,
-                        isDeveloper = post.author.isDeveloper,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.clickable { onOpenUser(post.author) },
-                    )
-                    Text(
-                        post.time,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Column {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(post.author, size = 44.dp, onClick = { onOpenUser(post.author) })
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        NameWithBadges(
+                            name = post.author.name,
+                            verified = post.author.verified,
+                            isDeveloper = post.author.isDeveloper,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.clickable { onOpenUser(post.author) },
+                        )
+                        Text(
+                            post.time,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+                Spacer(Modifier.height(12.dp))
+                Text(post.text, style = MaterialTheme.typography.bodyLarge)
             }
-            Spacer(Modifier.height(12.dp))
-            Text(post.text, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(14.dp))
             PostAttachments(post = post, onOpenVideo = onOpenVideo)
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Filled.FavoriteBorder,
-                        contentDescription = "Likes are not supported by this server",
-                        tint = muted,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Likes unavailable", style = MaterialTheme.typography.labelLarge, color = muted)
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onComment)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Comment, contentDescription = "Comments", modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("${post.comments}", style = MaterialTheme.typography.labelLarge)
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.FavoriteBorder,
+                            contentDescription = "Likes are not supported by this server",
+                            tint = muted,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Likes unavailable", style = MaterialTheme.typography.labelLarge, color = muted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onComment)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Comment, contentDescription = "Comments", modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("${post.comments}", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }

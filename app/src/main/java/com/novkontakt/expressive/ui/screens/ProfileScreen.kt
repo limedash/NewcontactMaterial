@@ -174,10 +174,15 @@ fun ProfileScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(latest.text, style = MaterialTheme.typography.bodyMedium)
+                    Column {
+                        Text(
+                            latest.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                        )
                         Spacer(Modifier.height(12.dp))
                         PostAttachments(post = latest, onOpenVideo = onOpenVideo)
+                        Spacer(Modifier.height(16.dp))
                     }
                 }
             }

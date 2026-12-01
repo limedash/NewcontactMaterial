@@ -168,9 +168,7 @@ fun PostMedia(
     AsyncImage(
         model = imageUrl,
         contentDescription = "Post photo",
-        modifier = modifier
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier,
         contentScale = ContentScale.Fit,
     )
 }

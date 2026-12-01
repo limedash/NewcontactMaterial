@@ -10,7 +10,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -99,17 +98,24 @@ object ApiClient {
     /** Remembers login/password so a new app process can silently start a fresh session. */
     fun saveCredentials(username: String, password: String) {
         val context = appContext ?: return
-        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, credentialsKey(), GCMParameterSpec(128, iv))
-        val encrypted = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
-        context.applicationContext
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_LOGIN, username)
-            .putString(KEY_PASSWORD, Base64.encodeToString(iv + encrypted, Base64.NO_WRAP))
-            .commit()
-        savedLogin = username
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            // Let Android Keystore generate the IV; it rejects caller-provided IVs on
+            // keys that require randomized encryption.
+            cipher.init(Cipher.ENCRYPT_MODE, credentialsKey())
+            val iv = cipher.iv
+            val encrypted = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
+            context.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LOGIN, username)
+                .putString(KEY_PASSWORD, Base64.encodeToString(iv + encrypted, Base64.NO_WRAP))
+                .commit()
+            savedLogin = username
+        } catch (e: Exception) {
+            // A local keystore failure must not block an otherwise successful login.
+            clearCredentials()
+        }
     }
 
     /** Returns the saved credentials only when they can be decrypted on this device. */

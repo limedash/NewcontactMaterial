@@ -46,8 +46,10 @@ Auth uses the `PHPSESSID` cookie plus a bearer `access_token`; both are kept in
 private app preferences. As in the legacy app, the login/password are also kept
 after a successful sign-in so a new app process can silently start a fresh
 server session when the old cookie expires. The password is encrypted with a
-device-local Android Keystore key before being saved. Signing out removes the
-saved credentials, cookie and token. Writes (posts with attachments, `send_message`, comments,
+device-local Android Keystore key using a Keystore-generated GCM IV before
+being saved; if the device keystore cannot encrypt it, login still succeeds
+without saved credentials. Signing out removes the saved credentials, cookie
+and token. Writes (posts with attachments, `send_message`, comments,
 friend requests, video likes) go through the same backend and are never simulated
 locally. If a
 request fails, the app shows an error with a Copy action and leaves the UI

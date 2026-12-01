@@ -50,8 +50,9 @@ device-local Android Keystore key before being saved. Signing out removes the
 saved credentials, cookie and token. Writes (posts with attachments, `send_message`, comments,
 friend requests, video likes) go through the same backend and are never simulated
 locally. If a
-request fails, the app shows an error and leaves the UI unchanged. The write
-paths were verified live against the test account.
+request fails, the app shows an error with a Copy action and leaves the UI
+unchanged. The sign-in error also has a Copy button. The write paths were
+verified live against the test account.
 
 The saved session is restored on startup and across configuration changes, so
 rotating the screen does not return to the login screen. When the server has

@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,6 +57,7 @@ fun WelcomeScreen(
     savedLogin: String? = null,
     onLogin: (String, String) -> Unit,
     onForgotPassword: () -> Unit,
+    onCopyError: (String) -> Unit,
 ) {
     var login by rememberSaveable(savedLogin) { mutableStateOf(savedLogin.orEmpty()) }
     var password by remember { mutableStateOf("") }
@@ -161,12 +163,21 @@ fun WelcomeScreen(
                 )
                 if (error != null) {
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            error,
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = { onCopyError(error) }) {
+                            Text("Copy")
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = onForgotPassword, modifier = Modifier.align(Alignment.End)) {

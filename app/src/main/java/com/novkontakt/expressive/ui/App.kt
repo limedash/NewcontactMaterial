@@ -1,6 +1,8 @@
 package com.novkontakt.expressive.ui
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -26,8 +28,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -188,6 +192,22 @@ fun NovKontaktApp() {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    fun copyError(message: String) {
+        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText("Error message", message))
+    }
+
+    /** Shows a failure with a real Copy action so the server message can be shared. */
+    suspend fun showError(message: String) {
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = "Copy",
+            withDismissAction = true,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) copyError(message)
+    }
+
     val themeMode = runCatching { ThemeMode.valueOf(themeName) }
         .getOrDefault(ThemeMode.System)
 
@@ -273,7 +293,7 @@ fun NovKontaktApp() {
                 ),
             )
         }
-        if (failed) snackbarHostState.showSnackbar("Could not refresh all data from the server")
+        if (failed) showError("Could not refresh all data from the server")
     }
 
     fun closeChat() {
@@ -334,7 +354,7 @@ fun NovKontaktApp() {
         scope.launch {
             Repository.userProfile(user.id)
                 .onSuccess { openProfile = it }
-                .onFailure { snackbarHostState.showSnackbar("Could not load this profile") }
+                .onFailure { showError("Could not load this profile") }
         }
     }
 
@@ -361,7 +381,7 @@ fun NovKontaktApp() {
                     Repository.cacheVideo(loaded)
                     videoDetail = loaded
                 }
-                .onFailure { snackbarHostState.showSnackbar("Could not load this video") }
+                .onFailure { showError("Could not load this video") }
         }
     }
 
@@ -371,7 +391,7 @@ fun NovKontaktApp() {
             val result = Repository.cachedVideo(id)?.let { Result.success(it) } ?: Repository.video(id)
             result
                 .onSuccess { openVideoPlayer(it) }
-                .onFailure { snackbarHostState.showSnackbar("Could not load this video") }
+                .onFailure { showError("Could not load this video") }
         }
     }
 
@@ -390,7 +410,7 @@ fun NovKontaktApp() {
                     }
                 }
                 .onFailure { error ->
-                    snackbarHostState.showSnackbar(
+                    showError(
                         error.message ?: "Could not update the like",
                     )
                 }
@@ -422,7 +442,7 @@ fun NovKontaktApp() {
         scope.launch {
             Repository.profileEdit()
                 .onSuccess { profileEdit = it }
-                .onFailure { snackbarHostState.showSnackbar("Could not load your profile for editing") }
+                .onFailure { showError("Could not load your profile for editing") }
         }
     }
 
@@ -434,7 +454,7 @@ fun NovKontaktApp() {
                     snackbarHostState.showSnackbar("Profile saved")
                 }
                 .onFailure { error ->
-                    snackbarHostState.showSnackbar(error.message ?: "Could not save profile")
+                    showError(error.message ?: "Could not save profile")
                 }
         }
     }
@@ -447,7 +467,7 @@ fun NovKontaktApp() {
                     snackbarHostState.showSnackbar("Favorite music saved")
                 }
                 .onFailure { error ->
-                    snackbarHostState.showSnackbar(error.message ?: "Could not save favorite music")
+                    showError(error.message ?: "Could not save favorite music")
                 }
         }
     }
@@ -462,7 +482,7 @@ fun NovKontaktApp() {
                     loadRemoteData()
                     snackbarHostState.showSnackbar("Profile photo updated")
                 } else {
-                    snackbarHostState.showSnackbar(
+                    showError(
                         result.exceptionOrNull()?.message ?: "Could not change profile photo",
                     )
                 }
@@ -484,7 +504,7 @@ fun NovKontaktApp() {
                     loadRemoteData()
                     snackbarHostState.showSnackbar("Video uploaded")
                 } else {
-                    snackbarHostState.showSnackbar(
+                    showError(
                         result.exceptionOrNull()?.message ?: "Could not upload video",
                     )
                 }
@@ -511,7 +531,7 @@ fun NovKontaktApp() {
         scope.launch {
             Repository.messages(userId)
                 .onSuccess { conversations[chat.id] = it }
-                .onFailure { snackbarHostState.showSnackbar("Could not load messages") }
+                .onFailure { showError("Could not load messages") }
         }
     }
 
@@ -623,7 +643,7 @@ fun NovKontaktApp() {
         val userId = chat.user.id.toIntOrNull() ?: return@LaunchedEffect
         Repository.messages(userId)
             .onSuccess { conversations[chat.id] = it }
-            .onFailure { snackbarHostState.showSnackbar("Could not load messages") }
+            .onFailure { showError("Could not load messages") }
     }
 
     LaunchedEffect(openVideoKey, signedIn) {
@@ -639,7 +659,7 @@ fun NovKontaktApp() {
                 Repository.cacheVideo(loaded)
                 videoDetail = loaded
             }
-            .onFailure { snackbarHostState.showSnackbar("Could not load this video") }
+            .onFailure { showError("Could not load this video") }
     }
 
     LaunchedEffect(videoSort, signedIn, dataLoaded) {
@@ -651,7 +671,7 @@ fun NovKontaktApp() {
         }
         Repository.videos(videoSort)
             .onSuccess { loaded -> videos = loaded }
-            .onFailure { snackbarHostState.showSnackbar("Could not load videos") }
+            .onFailure { showError("Could not load videos") }
     }
 
     fun login(username: String, password: String) {
@@ -752,6 +772,7 @@ fun NovKontaktApp() {
                                 )
                             }
                         },
+                        onCopyError = { message -> copyError(message) },
                     )
 
                     showSettings -> SettingsScreen(
@@ -825,7 +846,7 @@ fun NovKontaktApp() {
                                     loadRemoteData()
                                     snackbarHostState.showSnackbar("Friend request sent to ${user.name}")
                                 } else {
-                                    snackbarHostState.showSnackbar(
+                                    showError(
                                         result.exceptionOrNull()?.message ?: "Could not send friend request",
                                     )
                                 }
@@ -856,7 +877,7 @@ fun NovKontaktApp() {
                                     loadRemoteData()
                                     snackbarHostState.showSnackbar("Friend request sent to ${user.name}")
                                 } else {
-                                    snackbarHostState.showSnackbar(
+                                    showError(
                                         result.exceptionOrNull()?.message ?: "Could not send friend request",
                                     )
                                 }
@@ -892,7 +913,7 @@ fun NovKontaktApp() {
                                     val uid = chat.user.id.toIntOrNull()
                                     if (uid == null || Repository.sendMessage(uid, text).getOrNull() != true) {
                                         conversations[chat.id] = previous
-                                        snackbarHostState.showSnackbar("Message not sent")
+                                        showError("Message not sent")
                                         return@launch
                                     }
                                     Repository.messages(uid).onSuccess { conversations[chat.id] = it }
@@ -946,7 +967,7 @@ fun NovKontaktApp() {
                                         }
                                         snackbarHostState.showSnackbar("${request.user.name} is now a friend")
                                     } else {
-                                        snackbarHostState.showSnackbar(
+                                        showError(
                                             result.exceptionOrNull()?.message ?: "Could not accept request",
                                         )
                                     }
@@ -963,7 +984,7 @@ fun NovKontaktApp() {
                                     if (result.isSuccess) {
                                         requests = requests.filter { it.user.id != request.user.id }
                                     } else {
-                                        snackbarHostState.showSnackbar(
+                                        showError(
                                             result.exceptionOrNull()?.message ?: "Could not decline request",
                                         )
                                     }
@@ -988,7 +1009,7 @@ fun NovKontaktApp() {
                                     loadRemoteData()
                                     snackbarHostState.showSnackbar("Your post is live")
                                 } else {
-                                    snackbarHostState.showSnackbar(
+                                    showError(
                                         result.exceptionOrNull()?.message ?: "Could not publish post",
                                     )
                                 }
@@ -1017,7 +1038,7 @@ fun NovKontaktApp() {
                                     }
                                     snackbarHostState.showSnackbar("Comment posted")
                                 } else {
-                                    snackbarHostState.showSnackbar(
+                                    showError(
                                         result.exceptionOrNull()?.message ?: "Could not post comment",
                                     )
                                 }

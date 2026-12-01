@@ -81,7 +81,9 @@ verified against `get_profile` before the UI changes. The post composer submits
 video at the same time. Video attachments use a generated random file name; the
 server automatically creates a Videos entry with that name and links it from
 the post through `video_id`. Only posts with a valid positive `video_id` show a
-video preview; posts without one show no video control. The saved post is re-read from `get_posts` before
+video preview; posts without one show no video control. Attached photos keep
+their original aspect ratio and are shown in full instead of being cropped to a
+fixed-height thumbnail. The saved post is re-read from `get_posts` before
 the feed changes. The backend has no
 endpoint for a photo library, so the Photos tab is not shown. Post/comment
 likes and removing friends are also unavailable. Music has no player endpoint,

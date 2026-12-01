@@ -171,7 +171,7 @@ fun PostMedia(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentScale = ContentScale.Crop,
+        contentScale = ContentScale.Fit,
     )
 }
 
@@ -186,7 +186,7 @@ fun PostAttachments(
         if (!post.imageUrl.isNullOrBlank()) {
             PostMedia(
                 imageUrl = post.imageUrl,
-                modifier = Modifier.fillMaxWidth().height(190.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         if (!post.audioUrl.isNullOrBlank()) {
